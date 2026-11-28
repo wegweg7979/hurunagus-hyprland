@@ -289,6 +289,27 @@ function moonProgress(nowIso, riseIso, setIso) {
   return 0                                                 // between moonset and moonrise
 }
 
+// Which moon event comes next, as a label: "SETS <time>" while the moon is up,
+// "RISES <time>" while it is down. Today's own rise/set is routinely behind us when
+// it matters -- a moon that rises at 20:05 does not set again until tomorrow morning,
+// so today's 11:55 set is already past -- hence the next day's is used when today's
+// has gone by. Times carry no date, matching the sunrise/sunset labels.
+function moonEventLabel(nowIso, moonUp, today, tomorrow) {
+  var now = minutesOfDay(nowIso)
+  if (now === null || !today) return ""
+  var later = tomorrow || null
+  function ahead(iso, fallback) {
+    var m = iso ? minutesOfDay(iso) : null
+    return (m !== null && m > now) ? iso : (fallback || "")
+  }
+  if (moonUp) {
+    var set = ahead(today.moonset, later ? later.moonset : "")
+    return set ? "SETS " + clockLabel(set) : ""
+  }
+  var rise = ahead(today.moonrise, later ? later.moonrise : "")
+  return rise ? "RISES " + clockLabel(rise) : ""
+}
+
 function moonPhaseName(phase) {
   var x = ((Number(phase) % 1) + 1) % 1
   if (x < 0.0625 || x >= 0.9375) return "New moon"
@@ -500,6 +521,7 @@ if (typeof module !== "undefined") {
     moonLitOutline: moonLitOutline,
     moonUp: moonUp,
     moonProgress: moonProgress,
+    moonEventLabel: moonEventLabel,
     minutesOfDay: minutesOfDay,
     sunProgress: sunProgress,
     daylightMinutes: daylightMinutes,

@@ -472,19 +472,13 @@ Item {
   // one patch of the arc the marker never crosses.
   readonly property string moonNameLabel: Wx.moonPhaseName(root.moonPhaseNow).toUpperCase()
   readonly property string moonLitLabel: Math.round(Wx.moonIllumination(root.moonPhaseNow) * 100) + "% LIT"
-  readonly property string moonEventLabel: {
-    var t = root.today
-    if (root.sunUp || root.moonUp) return ""
-    // Below the horizon: name the event the marker's end stands for. Today's rise is
-    // often already behind us by then, and what is coming is tomorrow's -- so in that
-    // case the useful fact is the set that has just happened.
-    var now = root.current ? Wx.minutesOfDay(root.current.observedAt) : null
-    var rise = t && t.moonrise ? Wx.minutesOfDay(t.moonrise) : null
-    if (t && t.moonrise && rise !== null && now !== null && rise > now)
-      return "RISES " + Wx.clockLabel(t.moonrise)
-    if (t && t.moonset) return "SET " + Wx.clockLabel(t.moonset)
-    return ""
-  }
+  // Always says where the moon is heading: "SETS ..." while it is up, "RISES ..." while
+  // it is down. The choice lives in the model so it can be tested without a shell.
+  readonly property string moonEventLabel: Wx.moonEventLabel(
+    root.current ? root.current.observedAt : "",
+    root.moonUp,
+    root.today,
+    (root.days && root.days.length > 1) ? root.days[1] : null)
 
   readonly property real uvToday: root.today && root.today.uvMax !== null ? root.valueOf(root.today.uvMax) : 0
 
