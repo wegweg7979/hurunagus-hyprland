@@ -51,6 +51,27 @@ Item {
 
   property int refreshMinutes: 15
 
+  // ---- flavour line ----------------------------------------------------------
+  // Omarchy's panels idle on a rotating bit of flavour text ("Wiring bits").
+  // Same trick, same cadence: pure dressing, zero function, crossfaded in the
+  // masthead so it reads as a tagline rather than data.
+  property int phraseIndex: 0
+  readonly property var phrases: [
+    "Sniffing the sky",
+    "Consulting the clouds",
+    "Shaking the barometer",
+    "Rounding the isobars",
+    "Herding cumulus",
+    "Reading the wind",
+    "Weighing the air",
+    "Chasing rainbows",
+    "Measuring drizzle",
+    "Poking the jet stream",
+    "Wrangling weather",
+    "Asking the sky"
+  ]
+  readonly property string phraseText: String(root.phrases[root.phraseIndex % root.phrases.length]).toUpperCase()
+
   // ---- data ------------------------------------------------------------------
   property var report: null
   property string loadError: ""
@@ -187,11 +208,77 @@ Item {
     onTriggered: root.refresh()
   }
 
+  // The flavour line crossfades on Omarchy's own pattern: fade out, swap the
+  // string, fade back in.
+  Timer {
+    interval: 4200
+    running: root.opened
+    repeat: true
+    onTriggered: phraseSwap.restart()
+  }
+
+  SequentialAnimation {
+    id: phraseSwap
+    PropertyAnimation {
+      target: phraseLabel
+      property: "opacity"
+      to: 0.0
+      duration: 150
+      easing.type: Easing.OutCubic
+    }
+    ScriptAction {
+      script: root.phraseIndex = (root.phraseIndex + 1) % root.phrases.length
+    }
+    PropertyAnimation {
+      target: phraseLabel
+      property: "opacity"
+      to: 1.0
+      duration: 200
+      easing.type: Easing.OutCubic
+    }
+  }
+
   // ---- derived presentation --------------------------------------------------
+
+  // ---- settings ---------------------------------------------------------------
+  // Plugin settings live inline in this plugin's entry in shell.json -- that is
+  // exactly what the shell's own settings panel writes (shell.updateEntryInline),
+  // and what a bar widget receives as its `settings`. A panel is not a bar widget
+  // and is handed no such property, so it looks its own entry up instead.
+  property var pluginSettings: ({})
+  function setting(name, fallback) {
+    var value = pluginSettings ? pluginSettings[name] : undefined
+    return value === undefined || value === null ? fallback : value
+  }
+
+  FileView {
+    path: Quickshell.env("HOME") + "/.config/omarchy/shell.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      var parsed = null
+      try { parsed = JSON.parse(String(text() || "")) } catch (e) { parsed = null }
+      var list = parsed && parsed.plugins ? parsed.plugins : []
+      var wanted = (root.manifest && root.manifest.id) ? root.manifest.id : "dan.weatherboard"
+      var entry = null
+      for (var i = 0; i < list.length; ++i) {
+        if (list[i] && list[i].id === wanted) entry = list[i]
+      }
+      root.pluginSettings = entry ? entry : ({})
+    }
+    onLoadFailed: root.pluginSettings = ({})
+  }
+
   readonly property bool useImperial: {
     var locale = String(Qt.locale().name || "").replace(".", "_")
     return /^en[_-]US($|[_.-])/.test(locale) || /^en[_-]LR($|[_.-])/.test(locale)
   }
+
+  // Wind alone may be imperial while everything else stays metric: the UK reports °C
+  // with mph (the Met Office convention), so `windUnit` overrides `useImperial` for
+  // the wind readouts only -- temperature, pressure and visibility keep to it.
+  readonly property bool windInMph: String(setting("windUnit", useImperial ? "mph" : "km/h")).toLowerCase() === "mph"
 
   function valueOf(value) {
     if (value === undefined || value === null || value === "") return null
@@ -211,7 +298,7 @@ Item {
   function speedText(kmph) {
     var value = root.valueOf(kmph)
     if (value === null) return ""
-    return root.useImperial ? Math.round(value * 0.621371) + " mph" : Math.round(value) + " km/h"
+    return root.windInMph ? Math.round(value * 0.621371) + " mph" : Math.round(value) + " km/h"
   }
 
   function distanceText(km) {
@@ -595,6 +682,19 @@ Item {
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
               }
+            }
+
+            // The flavour line, centred in the masthead.
+            Text {
+              id: phraseLabel
+              textFormat: Text.PlainText
+              anchors.horizontalCenter: parent.horizontalCenter
+              anchors.verticalCenter: parent.verticalCenter
+              text: root.phraseText
+              color: root.faintInk
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              font.letterSpacing: 3
             }
 
             Row {

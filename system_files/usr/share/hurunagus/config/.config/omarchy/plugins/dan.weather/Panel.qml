@@ -158,6 +158,12 @@ Panel {
 
   readonly property bool useImperial: Model.shouldUseImperial(setting("unit", ""), Qt.locale().name, reportCountry)
 
+  // Wind is the one readout the UK reports in mph while everything else is metric
+  // (the Met Office convention), so it gets a unit of its own instead of riding on
+  // `unit`, which would take temperature to °F and visibility to miles with it:
+  // `unit` stays metric, this switches wind alone. Unset -> wind follows `unit`.
+  readonly property bool windInMph: String(setting("windUnit", useImperial ? "mph" : "km/h")).toLowerCase() === "mph"
+
   // Auto-refresh interval in minutes; clamped to a sane minimum.
   readonly property int refreshMinutes: Math.max(1, parseInt(setting("refreshMinutes", 15), 10) || 15)
 
@@ -165,7 +171,7 @@ Panel {
   readonly property string reportTempNum:   current ? displayNumber(useImperial ? current.temp_F : current.temp_C) : ""
   readonly property string tempUnit:        "°" + (useImperial ? "F" : "C")
   readonly property string reportFeels:     current ? formatTemp(useImperial ? current.FeelsLikeF : current.FeelsLikeC) : ""
-  readonly property string reportWind:      current ? (useImperial ? (displayNumber(current.windspeedMiles) + " mph") : (displayNumber(current.windspeedKmph) + " km/h")) : ""
+  readonly property string reportWind:      current ? (windInMph ? (displayNumber(current.windspeedMiles) + " mph") : (displayNumber(current.windspeedKmph) + " km/h")) : ""
   readonly property string reportHumidity:  current ? (displayNumber(current.humidity) + "%") : ""
 
   // The report's numbers arrive as strings ("13"), and blank when missing.
@@ -506,9 +512,9 @@ Panel {
   }
 
   function speedText(kmph, mph) {
-    var value = root.valueOf(root.useImperial ? mph : kmph)
+    var value = root.valueOf(root.windInMph ? mph : kmph)
     if (value === null) return ""
-    return Math.round(value) + (root.useImperial ? " mph" : " km/h")
+    return Math.round(value) + (root.windInMph ? " mph" : " km/h")
   }
 
   function distanceText(km) {
@@ -584,7 +590,7 @@ Panel {
   function distanceSpeed(kmph) {
     var value = root.valueOf(kmph)
     if (value === null) return ""
-    return root.useImperial ? Math.round(value * 0.621371) + " mph" : Math.round(value) + " km/h"
+    return root.windInMph ? Math.round(value * 0.621371) + " mph" : Math.round(value) + " km/h"
   }
 
   // The UV marker's position on the 0..11 scale painted under the grid.

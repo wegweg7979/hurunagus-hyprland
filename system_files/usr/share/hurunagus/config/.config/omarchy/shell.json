@@ -27,7 +27,8 @@
           "id": "huru.calendar"
         },
         {
-          "id": "dan.weather"
+          "id": "dan.weather",
+          "windUnit": "mph"
         },
         {
           "id": "omarchy.media"
@@ -78,7 +79,8 @@
   },
   "plugins": [
     {
-      "id": "dan.weatherboard"
+      "id": "dan.weatherboard",
+      "windUnit": "mph"
     }
   ],
   "version": 1
