@@ -867,7 +867,53 @@ Panel {
           // ---- Console header: location (tap to edit), coordinates, date.
           Item {
             width: parent.width
-            implicitHeight: headerRow.implicitHeight + Style.space(14) * 2
+            implicitHeight: headerRow.implicitHeight + taglineLabel.implicitHeight + Style.space(14) * 2
+
+            // The idle tagline, under the header so it is on screen the moment the popup
+            // opens: the body is a Flickable, so a footer copy sits below the fold and
+            // reads as missing. Timer and animation live here beside their label because
+            // the popup's content tree is its own component scope -- an id declared in it
+            // cannot be named from the file root (`root` can, which is what makes that
+            // failure look odd when it happens).
+            Timer {
+              interval: 4200
+              running: root.opened
+              repeat: true
+              onTriggered: taglineSwap.restart()
+            }
+
+            SequentialAnimation {
+              id: taglineSwap
+              PropertyAnimation {
+                target: taglineLabel
+                property: "opacity"
+                to: 0.0
+                duration: 150
+                easing.type: Easing.OutCubic
+              }
+              ScriptAction {
+                script: root.phraseIndex = (root.phraseIndex + 1) % root.phrases.length
+              }
+              PropertyAnimation {
+                target: taglineLabel
+                property: "opacity"
+                to: 1.0
+                duration: 200
+                easing.type: Easing.OutCubic
+              }
+            }
+
+            Text {
+              id: taglineLabel
+              textFormat: Text.PlainText
+              anchors.horizontalCenter: parent.horizontalCenter
+              anchors.top: headerRow.bottom
+              text: root.phraseText
+              color: Qt.darker(root.bar.foreground, 1.9)
+              font.family: root.bar.fontFamily
+              font.pixelSize: Style.font.caption
+              font.letterSpacing: 2
+            }
 
             Row {
               id: headerRow
@@ -1667,66 +1713,18 @@ Panel {
             }
           }
 
-          // ---- Console footer: the signature line, then where the numbers came from.
+          // ---- Console footer: where the numbers came from.
           Item {
             width: parent.width
-            implicitHeight: phraseLabel.implicitHeight + footerText.implicitHeight + Style.space(10)
-
-            // The rotation lives here, beside the label it fades: an id inside the
-            // popup's own component scope is not visible from the file root, so a
-            // root-level animation cannot name phraseLabel (it can name `root`, which
-            // is what made the failure look odd).
-            Timer {
-              interval: 4200
-              running: root.opened
-              repeat: true
-              onTriggered: phraseSwap.restart()
-            }
-
-            SequentialAnimation {
-              id: phraseSwap
-              PropertyAnimation {
-                target: phraseLabel
-                property: "opacity"
-                to: 0.0
-                duration: 150
-                easing.type: Easing.OutCubic
-              }
-              ScriptAction {
-                script: root.phraseIndex = (root.phraseIndex + 1) % root.phrases.length
-              }
-              PropertyAnimation {
-                target: phraseLabel
-                property: "opacity"
-                to: 1.0
-                duration: 200
-                easing.type: Easing.OutCubic
-              }
-            }
-
-            // The flavour line. Dimmer than the source line below it, so it stays
-            // dressing: on one row with the source it would collide -- the tagline is
-            // longer than "OPEN-METEO - REFRESH 15M".
-            Text {
-              id: phraseLabel
-              textFormat: Text.PlainText
-              anchors.horizontalCenter: parent.horizontalCenter
-              anchors.top: parent.top
-              anchors.topMargin: Style.space(4)
-              text: root.phraseText
-              color: Qt.darker(root.bar.foreground, 2.4)
-              font.family: root.bar.fontFamily
-              font.pixelSize: Style.font.caption
-              font.letterSpacing: 2
-            }
+            implicitHeight: footerText.implicitHeight + Style.space(10)
 
             Text {
               id: footerText
               textFormat: Text.PlainText
               anchors.left: parent.left
               anchors.leftMargin: Style.space(14)
-              anchors.top: phraseLabel.bottom
-              anchors.topMargin: Style.space(3)
+              anchors.top: parent.top
+              anchors.topMargin: Style.space(4)
               text: root.sourceText
               color: Qt.darker(root.bar.foreground, 1.9)
               font.family: root.bar.fontFamily
