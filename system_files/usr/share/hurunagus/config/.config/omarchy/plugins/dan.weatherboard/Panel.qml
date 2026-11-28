@@ -456,9 +456,29 @@ Item {
     if (!t || !root.current) return false
     return Wx.moonUp(root.current.observedAt, t.moonrise, t.moonset)
   }
+  // The moon rides its own arc (rise .. set), not the sun's: plotted on the sun's
+  // daylight span an evening moon would sit clamped at the sunset end all night.
+  readonly property real moonArc: {
+    var t = root.today
+    if (!t || !root.current) return 0
+    var p = Wx.moonProgress(root.current.observedAt, t.moonrise, t.moonset)
+    return p === null ? 0 : Math.max(0, Math.min(1, p))
+  }
   readonly property string moonCaption: {
+    var t = root.today
     var pct = Math.round(Wx.moonIllumination(root.moonPhaseNow) * 100)
-    return Wx.moonPhaseName(root.moonPhaseNow).toUpperCase() + " \u00b7 " + pct + "% LIT"
+    var text = Wx.moonPhaseName(root.moonPhaseNow).toUpperCase() + " \u00b7 " + pct + "% LIT"
+    if (root.sunUp || root.moonUp) return text
+    // Below the horizon: name the event the marker's end stands for. Today's rise is
+    // often already behind us by then, and what is coming is tomorrow's -- so in that
+    // case the useful fact is the set that has just happened.
+    var now = root.current ? Wx.minutesOfDay(root.current.observedAt) : null
+    var rise = t && t.moonrise ? Wx.minutesOfDay(t.moonrise) : null
+    if (t && t.moonrise && rise !== null && now !== null && rise > now)
+      return text + " \u00b7 RISES " + Wx.clockLabel(t.moonrise)
+    if (t && t.moonset && rise !== null)
+      return text + " \u00b7 SET " + Wx.clockLabel(t.moonset)
+    return text
   }
 
   readonly property real uvToday: root.today && root.today.uvMax !== null ? root.valueOf(root.today.uvMax) : 0
@@ -960,13 +980,14 @@ Item {
                       }
 
                       // The sun while it is up, the moon once it is not -- the same
-                      // idiom Omarchy's elsewhen panel uses on its daylight strip. The
-                      // moon is drawn at its real phase and dimmed while it is still
-                      // below the horizon, the way the sun's night position used to be.
+                      // idiom Omarchy's elsewhen panel uses on its daylight strip. Each
+                      // rides its own arc: the moon by its own rise and set, drawn at
+                      // its real phase and dimmed while it is still below the horizon.
                       Item {
                         anchors.fill: parent
                         transformOrigin: Item.Bottom
                         rotation: -90 + root.sunProgress * 180
+                        visible: root.sunUp
 
                         Rectangle {
                           anchors.horizontalCenter: parent.horizontalCenter
@@ -975,15 +996,20 @@ Item {
                           height: Style.space(9)
                           radius: width / 2
                           color: root.accentInk
-                          visible: root.sunUp
                         }
+                      }
+
+                      Item {
+                        anchors.fill: parent
+                        transformOrigin: Item.Bottom
+                        rotation: -90 + root.moonArc * 180
+                        visible: !root.sunUp
 
                         Item {
                           anchors.horizontalCenter: parent.horizontalCenter
                           y: 0
                           width: Style.space(9)
                           height: Style.space(9)
-                          visible: !root.sunUp
                           opacity: root.moonUp ? 1 : 0.4
 
                           MoonDot {

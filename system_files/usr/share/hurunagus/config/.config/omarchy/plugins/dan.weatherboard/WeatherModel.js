@@ -269,6 +269,26 @@ function moonUp(nowIso, riseIso, setIso) {
   return now >= rise || now <= set
 }
 
+// Where the moon sits on its own arc: 0 when it rises, 1 when it sets. Below the
+// horizon it parks at the end it is heading for -- the rising end before moonrise,
+// the setting end after moonset -- so it never reads as setting while it is rising.
+// A rise/set pair that straddles midnight (the common case) is one arc from rise
+// to set, with the small hours counting on from moonrise, not back from midnight.
+function moonProgress(nowIso, riseIso, setIso) {
+  var now = minutesOfDay(nowIso), rise = minutesOfDay(riseIso), set = minutesOfDay(setIso)
+  if (now === null || rise === null || set === null) return null
+  var span = (rise <= set) ? (set - rise) : ((1440 - rise) + set)
+  if (span <= 0) return null
+  if (rise <= set) {
+    if (now < rise) return 0
+    if (now > set) return 1
+    return (now - rise) / span
+  }
+  if (now >= rise) return (now - rise) / span              // evening: after moonrise
+  if (now <= set) return ((1440 - rise) + now) / span      // small hours: on to moonset
+  return 0                                                 // between moonset and moonrise
+}
+
 function moonPhaseName(phase) {
   var x = ((Number(phase) % 1) + 1) % 1
   if (x < 0.0625 || x >= 0.9375) return "New moon"
@@ -479,6 +499,7 @@ if (typeof module !== "undefined") {
     moonIllumination: moonIllumination,
     moonLitOutline: moonLitOutline,
     moonUp: moonUp,
+    moonProgress: moonProgress,
     minutesOfDay: minutesOfDay,
     sunProgress: sunProgress,
     daylightMinutes: daylightMinutes,

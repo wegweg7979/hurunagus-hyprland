@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import "WeatherModel.js" as Wx
 
 // The moon drawn at its current phase: a faint full disc so it stays findable at
 // new moon, with the lit part filled solid on top. Ported from Omarchy's own
