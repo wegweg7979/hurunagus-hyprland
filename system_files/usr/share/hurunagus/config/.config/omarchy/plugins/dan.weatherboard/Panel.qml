@@ -464,21 +464,25 @@ Item {
     var p = Wx.moonProgress(root.current.observedAt, t.moonrise, t.moonset)
     return p === null ? 0 : Math.max(0, Math.min(1, p))
   }
-  readonly property string moonCaption: {
-    var t = root.today
+  // Two labels, not one line: the marker rides the arc, so anything parked in the
+  // middle of it gets sat on. The ends of the arc area are clear. Left says what the
+  // moon is, right says what it is waiting for.
+  readonly property string moonPhaseLabel: {
     var pct = Math.round(Wx.moonIllumination(root.moonPhaseNow) * 100)
-    var text = Wx.moonPhaseName(root.moonPhaseNow).toUpperCase() + " \u00b7 " + pct + "% LIT"
-    if (root.sunUp || root.moonUp) return text
+    return Wx.moonPhaseName(root.moonPhaseNow).toUpperCase() + " \u00b7 " + pct + "% LIT"
+  }
+  readonly property string moonEventLabel: {
+    var t = root.today
+    if (root.sunUp || root.moonUp) return ""
     // Below the horizon: name the event the marker's end stands for. Today's rise is
     // often already behind us by then, and what is coming is tomorrow's -- so in that
     // case the useful fact is the set that has just happened.
     var now = root.current ? Wx.minutesOfDay(root.current.observedAt) : null
     var rise = t && t.moonrise ? Wx.minutesOfDay(t.moonrise) : null
     if (t && t.moonrise && rise !== null && now !== null && rise > now)
-      return text + " \u00b7 RISES " + Wx.clockLabel(t.moonrise)
-    if (t && t.moonset && rise !== null)
-      return text + " \u00b7 SET " + Wx.clockLabel(t.moonset)
-    return text
+      return "RISES " + Wx.clockLabel(t.moonrise)
+    if (t && t.moonset) return "SET " + Wx.clockLabel(t.moonset)
+    return ""
   }
 
   readonly property real uvToday: root.today && root.today.uvMax !== null ? root.valueOf(root.today.uvMax) : 0
@@ -933,15 +937,27 @@ Item {
                       opacity: 0.3
                     }
 
-                    // What the night marker is: the phase it is drawn at, so the
-                    // shape on the arc is not the only statement of it.
+                    // What the night marker is, and what it waits for: the phase on
+                    // the left, the upcoming moonrise or the one just gone on the
+                    // right, both clear of the arc the marker travels.
                     Text {
                       textFormat: Text.PlainText
-                      anchors.horizontalCenter: parent.horizontalCenter
+                      anchors.left: parent.left
                       anchors.bottom: parent.bottom
                       anchors.bottomMargin: arcArea.band + Style.space(3)
                       visible: !root.sunUp
-                      text: root.moonCaption
+                      text: root.moonPhaseLabel
+                      color: root.faintInk
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.caption
+                    }
+                    Text {
+                      textFormat: Text.PlainText
+                      anchors.right: parent.right
+                      anchors.bottom: parent.bottom
+                      anchors.bottomMargin: arcArea.band + Style.space(3)
+                      visible: !root.sunUp && root.moonEventLabel !== ""
+                      text: root.moonEventLabel
                       color: root.faintInk
                       font.family: Style.font.family
                       font.pixelSize: Style.font.caption
