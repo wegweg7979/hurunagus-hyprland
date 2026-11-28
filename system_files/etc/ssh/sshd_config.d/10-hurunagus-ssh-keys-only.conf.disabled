@@ -1,0 +1,18 @@
+# Hurunagus SSH hardening -- KEYS ONLY (staged, currently INERT).
+#
+# This file ends in .disabled, so sshd ignores it. Activate it -- rename it to
+# 10-hurunagus-ssh-keys-only.conf -- ONLY after every host in the fleet has
+# dan's public key installed, or SSH and the ~/Public SFTP share stop working.
+#
+# Deploy the key to each host first (one password prompt per host):
+#     for h in lounge-box macbook mini; do ssh-copy-id -i ~/.ssh/id_ed25519.pub dan@$h; done
+# Prove key auth works BEFORE flipping (must print OK with no password prompt):
+#     ssh -o PasswordAuthentication=no -o BatchMode=yes dan@<host> true && echo OK
+#
+# A brand-new install is covered by this image's /etc/skel/.ssh/authorized_keys.
+#
+# Rollback: rename back to .disabled and rebuild/rebase; or on a live box delete
+# the file from /etc/ssh/sshd_config.d/ and `sudo systemctl reload sshd`.
+
+PasswordAuthentication no
+KbdInteractiveAuthentication no
