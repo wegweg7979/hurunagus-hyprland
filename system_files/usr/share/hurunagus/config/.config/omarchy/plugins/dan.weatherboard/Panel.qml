@@ -438,8 +438,27 @@ Item {
       { label: "SUNRISE", value: Wx.clockLabel(t.sunrise) },
       { label: "SUNSET", value: Wx.clockLabel(t.sunset) },
       { label: "DAYLIGHT", value: Wx.durationLabel(Wx.daylightMinutes(t.sunrise, t.sunset)) },
-      { label: "UV PEAK", value: t.uvMax === null ? "" : root.oneDecimal(t.uvMax) + " " + Wx.uvRiskLabel(t.uvMax).toUpperCase() }
+      { label: "UV PEAK", value: t.uvMax === null ? "" : root.oneDecimal(t.uvMax) + " " + Wx.uvRiskLabel(t.uvMax).toUpperCase() },
+      { label: "MOONRISE", value: t.moonrise ? Wx.clockLabel(t.moonrise) : "" },
+      { label: "MOONSET", value: t.moonset ? Wx.clockLabel(t.moonset) : "" }
     ]
+  }
+
+  // The moon: fraction of the lunation from the API, with a local fallback, plus
+  // the caption printed under the arc at night.
+  readonly property real moonPhaseNow: {
+    var t = root.today
+    if (t && t.moonPhase !== null && t.moonPhase !== undefined) return root.valueOf(t.moonPhase)
+    return Wx.moonPhase(Date.now())
+  }
+  readonly property bool moonUp: {
+    var t = root.today
+    if (!t || !root.current) return false
+    return Wx.moonUp(root.current.observedAt, t.moonrise, t.moonset)
+  }
+  readonly property string moonCaption: {
+    var pct = Math.round(Wx.moonIllumination(root.moonPhaseNow) * 100)
+    return Wx.moonPhaseName(root.moonPhaseNow).toUpperCase() + " \u00b7 " + pct + "% LIT"
   }
 
   readonly property real uvToday: root.today && root.today.uvMax !== null ? root.valueOf(root.today.uvMax) : 0
@@ -894,6 +913,20 @@ Item {
                       opacity: 0.3
                     }
 
+                    // What the night marker is: the phase it is drawn at, so the
+                    // shape on the arc is not the only statement of it.
+                    Text {
+                      textFormat: Text.PlainText
+                      anchors.horizontalCenter: parent.horizontalCenter
+                      anchors.bottom: parent.bottom
+                      anchors.bottomMargin: arcArea.band + Style.space(3)
+                      visible: !root.sunUp
+                      text: root.moonCaption
+                      color: root.faintInk
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.caption
+                    }
+
                     Item {
                       id: arcDial
                       anchors.horizontalCenter: parent.horizontalCenter
@@ -926,12 +959,14 @@ Item {
                         }
                       }
 
-                      // The sun (or its dimmed night position at either end).
+                      // The sun while it is up, the moon once it is not -- the same
+                      // idiom Omarchy's elsewhen panel uses on its daylight strip. The
+                      // moon is drawn at its real phase and dimmed while it is still
+                      // below the horizon, the way the sun's night position used to be.
                       Item {
                         anchors.fill: parent
                         transformOrigin: Item.Bottom
                         rotation: -90 + root.sunProgress * 180
-                        opacity: root.sunUp ? 1 : 0.35
 
                         Rectangle {
                           anchors.horizontalCenter: parent.horizontalCenter
@@ -940,6 +975,22 @@ Item {
                           height: Style.space(9)
                           radius: width / 2
                           color: root.accentInk
+                          visible: root.sunUp
+                        }
+
+                        Item {
+                          anchors.horizontalCenter: parent.horizontalCenter
+                          y: 0
+                          width: Style.space(9)
+                          height: Style.space(9)
+                          visible: !root.sunUp
+                          opacity: root.moonUp ? 1 : 0.4
+
+                          MoonDot {
+                            anchors.fill: parent
+                            phase: root.moonPhaseNow
+                            color: root.ink
+                          }
                         }
                       }
 

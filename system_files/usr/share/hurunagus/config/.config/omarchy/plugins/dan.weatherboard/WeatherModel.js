@@ -24,7 +24,7 @@ function requestUrl(latitude, longitude, days) {
     + "&longitude=" + encoded(longitude)
     + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,is_day,surface_pressure,precipitation,visibility"
     + "&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,is_day,wind_speed_10m,wind_direction_10m,relative_humidity_2m,uv_index"
-    + "&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant"
+    + "&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,moonrise,moonset,moon_phase"
     + "&forecast_days=" + span
     + "&timezone=auto"
 }
@@ -125,6 +125,9 @@ function days(report, count) {
       sunrise: source.sunrise ? String(source.sunrise[i] || "") : "",
       sunset: source.sunset ? String(source.sunset[i] || "") : "",
       uvMax: seriesNumber(source.uv_index_max, i),
+      moonrise: source.moonrise ? String(source.moonrise[i] || "") : "",
+      moonset: source.moonset ? String(source.moonset[i] || "") : "",
+      moonPhase: seriesNumber(source.moon_phase, i),
       precipMm: seriesNumber(source.precipitation_sum, i),
       precipProb: seriesNumber(source.precipitation_probability_max, i),
       windMaxKmph: seriesNumber(source.wind_speed_10m_max, i),
@@ -234,6 +237,71 @@ function windDirectionLabel(degrees) {
   if (d === null) return ""
   var index = Math.round((((d % 360) + 360) % 360) / 22.5) % 16
   return compassPoints[index]
+}
+
+// --- moon ---------------------------------------------------------------------
+// The lunation fraction (0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter)
+// is the convention open-meteo reports in daily.moon_phase, so the drawn phase and
+// the reported phase always agree. moonLitOutline is ported from Omarchy's own
+// elsewhen panel (Commons-style MoonDot.qml / GlobeModel.js): the lit limb, then
+// the terminator back, a semicircle squashed by the signed cos(2*pi*phase), which
+// is what makes the crescent and gibbous shapes fall out of one polygon.
+
+var SYNODIC_MONTH = 29.530588853          // days
+var KNOWN_NEW_MOON_JD = 2451550.1         // 2000-01-06 18:14 UTC
+
+// Fallback when the API omits moon_phase: mean synodic month against a known new
+// moon, good to a few hours.
+function moonPhase(ms) {
+  var jd = Number(ms) / 86400000 + 2440587.5
+  var p = ((jd - KNOWN_NEW_MOON_JD) / SYNODIC_MONTH) % 1
+  return p < 0 ? p + 1 : p
+}
+
+// Is the moon above the horizon at nowIso? Its rise and set routinely fall on
+// opposite sides of midnight (the moon rises ~50 minutes later each day), so a set
+// that precedes its rise means it is up from rise until midnight, and again from
+// midnight until set.
+function moonUp(nowIso, riseIso, setIso) {
+  var now = minutesOfDay(nowIso), rise = minutesOfDay(riseIso), set = minutesOfDay(setIso)
+  if (now === null || rise === null || set === null) return false
+  if (rise <= set) return now >= rise && now <= set
+  return now >= rise || now <= set
+}
+
+function moonPhaseName(phase) {
+  var x = ((Number(phase) % 1) + 1) % 1
+  if (x < 0.0625 || x >= 0.9375) return "New moon"
+  if (x < 0.1875) return "Waxing crescent"
+  if (x < 0.3125) return "First quarter"
+  if (x < 0.4375) return "Waxing gibbous"
+  if (x < 0.5625) return "Full moon"
+  if (x < 0.6875) return "Waning gibbous"
+  if (x < 0.8125) return "Last quarter"
+  return "Waning crescent"
+}
+
+function moonIllumination(phase) {
+  var x = ((Number(phase) % 1) + 1) % 1
+  return (1 - Math.cos(2 * Math.PI * x)) / 2
+}
+
+function moonLitOutline(phase, r, steps) {
+  var n = steps || 24
+  var theta = 2 * Math.PI * Number(phase)
+  var squash = Math.cos(theta)
+  var side = Number(phase) > 0.5 ? -1 : 1     // waning lights the other limb
+  var out = []
+  var i, t
+  for (i = 0; i <= n; i++) {
+    t = Math.PI * i / n
+    out.push({ x: side * r * Math.sin(t), y: -r * Math.cos(t) })
+  }
+  for (i = n; i >= 0; i--) {
+    t = Math.PI * i / n
+    out.push({ x: side * r * squash * Math.sin(t), y: -r * Math.cos(t) })
+  }
+  return out
 }
 
 function uvRiskLabel(value) {
@@ -406,6 +474,11 @@ if (typeof module !== "undefined") {
     iconForOpenMeteoCode: iconForOpenMeteoCode,
     windDirectionLabel: windDirectionLabel,
     uvRiskLabel: uvRiskLabel,
+    moonPhase: moonPhase,
+    moonPhaseName: moonPhaseName,
+    moonIllumination: moonIllumination,
+    moonLitOutline: moonLitOutline,
+    moonUp: moonUp,
     minutesOfDay: minutesOfDay,
     sunProgress: sunProgress,
     daylightMinutes: daylightMinutes,
