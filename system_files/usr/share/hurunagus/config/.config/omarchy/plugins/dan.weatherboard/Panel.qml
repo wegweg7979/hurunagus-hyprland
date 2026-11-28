@@ -73,6 +73,19 @@ Item {
   ]
   readonly property string phraseText: String(root.phrases[root.phraseIndex % root.phrases.length]).toUpperCase()
 
+  // ---- live clock --------------------------------------------------------------
+  // Same as the fleet dashboard's: a header clock that ticks while the panel is open,
+  // so it never reads as a frozen timestamp. The observation time is not lost -- it
+  // moves onto the source line, the way the fleet keeps "PROBED <time>" beside a live
+  // header clock.
+  property double nowMs: Date.now()
+  Timer {
+    interval: 1000
+    running: root.opened
+    repeat: true
+    onTriggered: root.nowMs = Date.now()
+  }
+
   // ---- data ------------------------------------------------------------------
   property var report: null
   property string loadError: ""
@@ -349,7 +362,7 @@ Item {
   }
 
   function headerDate() {
-    var at = root.current && root.current.observedAt !== "" ? Wx.dateLabel(root.current.observedAt) : Qt.formatDate(new Date(), "yyyy-MM-dd")
+    var at = Qt.formatDate(new Date(root.nowMs), "yyyy-MM-dd")
     var d = new Date(String(at) + "T12:00:00")
     if (isNaN(d.getTime())) return ""
     var locale = Qt.locale(Commons.I18n.formatLocale)
@@ -358,7 +371,7 @@ Item {
       + String(locale.standaloneMonthName(d.getMonth(), Locale.ShortFormat)).toUpperCase()
   }
 
-  readonly property string observedText: root.current && root.current.observedAt !== "" ? Wx.clockLabel(root.current.observedAt) : Qt.formatTime(new Date(), "HH:mm")
+  readonly property string observedText: Qt.formatTime(new Date(root.nowMs), "HH:mm:ss")
 
   readonly property string coordinateText: {
     var lat = root.valueOf(root.locationState.latitude)
