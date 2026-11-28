@@ -67,6 +67,7 @@ Item {
     "Chasing rainbows",
     "Measuring drizzle",
     "Poking the jet stream",
+    "Hacking weather satellites",
     "Wrangling weather",
     "Asking the sky"
   ]
