@@ -467,10 +467,11 @@ Item {
   // Two labels, not one line: the marker rides the arc, so anything parked in the
   // middle of it gets sat on. The ends of the arc area are clear. Left says what the
   // moon is, right says what it is waiting for.
-  readonly property string moonPhaseLabel: {
-    var pct = Math.round(Wx.moonIllumination(root.moonPhaseNow) * 100)
-    return Wx.moonPhaseName(root.moonPhaseNow).toUpperCase() + " \u00b7 " + pct + "% LIT"
-  }
+  // Name on the left, illumination in the middle, the event on the right. The arc
+  // curves up out of the middle of its base, so a short centred line there is the
+  // one patch of the arc the marker never crosses.
+  readonly property string moonNameLabel: Wx.moonPhaseName(root.moonPhaseNow).toUpperCase()
+  readonly property string moonLitLabel: Math.round(Wx.moonIllumination(root.moonPhaseNow) * 100) + "% LIT"
   readonly property string moonEventLabel: {
     var t = root.today
     if (root.sunUp || root.moonUp) return ""
@@ -937,16 +938,28 @@ Item {
                       opacity: 0.3
                     }
 
-                    // What the night marker is, and what it waits for: the phase on
-                    // the left, the upcoming moonrise or the one just gone on the
-                    // right, both clear of the arc the marker travels.
+                    // What the night marker is, and what it waits for: the phase name
+                    // at the left end, how much of it is lit in the middle (the one
+                    // spot the marker's own arc leaves free), and the upcoming moonrise
+                    // -- or the one just gone -- at the right end.
                     Text {
                       textFormat: Text.PlainText
                       anchors.left: parent.left
                       anchors.bottom: parent.bottom
                       anchors.bottomMargin: arcArea.band + Style.space(3)
                       visible: !root.sunUp
-                      text: root.moonPhaseLabel
+                      text: root.moonNameLabel
+                      color: root.faintInk
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.caption
+                    }
+                    Text {
+                      textFormat: Text.PlainText
+                      anchors.horizontalCenter: parent.horizontalCenter
+                      anchors.bottom: parent.bottom
+                      anchors.bottomMargin: arcArea.band + Style.space(3)
+                      visible: !root.sunUp
+                      text: root.moonLitLabel
                       color: root.faintInk
                       font.family: Style.font.family
                       font.pixelSize: Style.font.caption
