@@ -609,17 +609,17 @@ Panel {
     return ""
   }
 
-  // The header clock is the wall clock, ticking; the observation time is data, and
-  // lives on the source line instead (see sourceText).
-  readonly property string observedText: Qt.formatTime(new Date(root.nowMs), "HH:mm:ss")
-
-  readonly property string observedStampText: {
+  // The header shows the observation time, not a ticking clock: this panel is a readout
+  // of fetched data, so the time it reports is the data's own. The live clock belongs to
+  // the dashboards (huru.fleet, and the weather board).
+  readonly property string observedText: {
     var at = root.wx && root.wx.observedAt ? Wx.clockLabel(root.wx.observedAt) : ""
-    return at !== "" ? "OBSERVED " + at : ""
+    if (at !== "") return at
+    return Qt.formatTime(new Date(), "HH:mm")
   }
 
   readonly property string headerDate: {
-    var w = Qt.formatDate(new Date(root.nowMs), "yyyy-MM-dd")
+    var w = root.wx && root.wx.observedAt ? Wx.dateLabel(root.wx.observedAt) : Qt.formatDate(new Date(), "yyyy-MM-dd")
     var d = new Date(String(w) + "T12:00:00")
     if (isNaN(d.getTime())) return ""
     var locale = Qt.locale(Commons.I18n.formatLocale)
@@ -638,9 +638,7 @@ Panel {
   }
 
   readonly property bool hasDetail: !!root.wx
-  readonly property string sourceText: "OPEN-METEO"
-    + (root.observedStampText !== "" ? " · " + root.observedStampText : "")
-    + " · REFRESH " + root.refreshMinutes + "M"
+  readonly property string sourceText: "OPEN-METEO · REFRESH " + root.refreshMinutes + "M"
 
   // ---- flavour line ----------------------------------------------------------
   // The same idle tagline the weather board carries, on the same cadence: pure
@@ -663,19 +661,6 @@ Panel {
     "Asking the sky"
   ]
   readonly property string phraseText: String(root.phrases[root.phraseIndex % root.phrases.length]).toUpperCase()
-
-  // ---- live clock --------------------------------------------------------------
-  // Same as the fleet dashboard's: a header clock that ticks while the panel is open,
-  // so it never reads as a frozen timestamp. The observation time is not lost -- it
-  // moves onto the source line, the way the fleet keeps "PROBED <time>" beside a live
-  // header clock.
-  property double nowMs: Date.now()
-  Timer {
-    interval: 1000
-    running: root.opened
-    repeat: true
-    onTriggered: root.nowMs = Date.now()
-  }
 
   Process {
     id: forecastProc
