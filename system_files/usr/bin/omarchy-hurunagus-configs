@@ -15,7 +15,8 @@
 # the image at /usr/share/hurunagus/config:
 #
 #   .config/omarchy/shell.json                bar at the bottom and opaque,
-#                                             Workspaces plus on the left, media
+#                                             five workspace numbers on the
+#                                             left (huru.workspaces), media
 #                                             in the centre, idle 300/900, Power
 #                                             profile widget on the right, no
 #                                             world clock, the Huru Calendar icon
@@ -24,11 +25,28 @@
 #                                             widget next to the monitor widget
 #   .config/omarchy/shell.toml                shell base-size 18, bar height 30
 #   .config/omarchy/plugins/thord.powerprofile the CPU power profile bar widget
-#   .config/omarchy/plugins/thord.workspaces  Workspaces plus: per-monitor
-#                                             workspaces with the layout, window
-#                                             state and the open/minimized windows
-#                                             (third-party, MIT: McNutty/
-#                                             omarchy-workspaces)
+#   .config/omarchy/plugins/huru.workspaces   Workspaces, stripped: five plain
+#                                             digits per monitor, from that
+#                                             monitor's own block of Hyprland ids
+#                                             (see default/hypr/
+#                                             monitor-workspaces.lua). No layout
+#                                             glyph in place of the active
+#                                             number, no window state, no
+#                                             open-window or minimized rows, and
+#                                             nothing that grows or shrinks the
+#                                             row -- the stock widget draws the
+#                                             whole block and the glyph, and the
+#                                             pre-4.5 clone it replaces drew 1-5
+#                                             plus every open workspace of BOTH
+#                                             monitors
+#   .config/omarchy/plugins/thord.workspaces  Workspaces plus, shipped but NOT in
+#                                             the bar: the pre-4.5 third-party
+#                                             clone (MIT: McNutty/
+#                                             omarchy-workspaces) that answers a
+#                                             question the 4.5 block model no
+#                                             longer asks. Handy on a machine
+#                                             that already runs it; the bar
+#                                             names huru.workspaces instead
 #   .config/omarchy/plugins/huru.calendar     the iCloud agenda bar widget
 #                                             (reads the hcal daemon over IPC;
 #                                             sits beside the clock)

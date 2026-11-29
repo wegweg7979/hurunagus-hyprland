@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "huru.workspaces",
+  "name": "Workspaces",
+  "version": "1.0.0",
+  "author": "dan",
+  "license": "MIT",
+  "description": "Five workspace numbers per monitor, and nothing else: each bar lists its own monitor's slots 1-5 as plain digits.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Workspaces.qml"
+  },
+  "barWidget": {
+    "displayName": "Workspaces",
+    "description": "Five plain workspace numbers, from this monitor's own block",
+    "category": "Compositor",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.workspaces"
+  }
+}
