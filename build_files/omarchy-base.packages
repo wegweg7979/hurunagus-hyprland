@@ -166,3 +166,6 @@ yay
 yt-dlp
 zbar
 zoxide
+
+# Omarchy native network speed test client (binary at /usr/lib/omarchy/speedtest).
+omarchy-speedtest

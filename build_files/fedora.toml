@@ -864,3 +864,10 @@ reason = "Chinese input (fcitx5 pinyin and table engines). Not shipped; see [fci
 [fcitx5-table-extra]
 source = "skip"
 reason = "Extra fcitx5 table engines (cangjie5 and friends). Not shipped; see [fcitx5-mozc]."
+
+[omarchy-speedtest]
+source = "copr"
+copr = "wegweg7979/omedora-4"
+names = ["omarchy-speedtest"]
+reason = "Runs the network speed test in the Omarchy shell and the speed test panel. The RPM is built from a from-source Go (stdlib-only, CGO_ENABLED=0) spec in the omedora COPR https://copr.fedorainfracloud.org/coprs/wegweg7979/omedora-4/ and installs the binary to /usr/lib/omarchy/speedtest (bin/omarchy-network-speedtest's default client= path). Deliberately NOT a base package: it ships behind the already-present QML speedtest panel in /usr/share/omarchy/shell/plugins/panels/speedtest."
+
