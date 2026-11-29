@@ -54,4 +54,13 @@
   // ~/.config/hypr/bindings.lua is personal overrides, so the payload must not
   // own it.
   "trigger.weather-board": {"icon":"\uf0c2","label":"Weather board","aliases":["weather-board","forecast"],"description":"the full-screen retro forecast, on the focused monitor","action":"omarchy-shell shell summon dan.weatherboard"},
+
+  // The full-screen retro fleet board (huru.fleet, from the plugins directory
+  // above) -- every box's health, image/deployment state and network at a
+  // glance. Like the weather board it is a panel with no bar slot, so on a
+  // fresh machine this menu row is the only way to reach it: the payload must
+  // not own ~/.config/hypr/bindings.lua, which flea and the user also write.
+  // Its data comes from .hermes/scripts/fleet-probe.py below; with that script
+  // missing the board still opens and reports the probe as unavailable.
+  "trigger.fleet-board": {"icon":"\uf233","label":"Fleet board","aliases":["fleet-board","fleet"],"description":"every machine's health, deployment state and network, on the focused monitor","action":"omarchy-shell shell summon huru.fleet"},
 }

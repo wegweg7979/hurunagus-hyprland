@@ -43,10 +43,18 @@
 #                                             (hyprglaze state, per-monitor
 #                                             on/off, effect, theme, audio
 #                                             reactivity; drives omarchy-hyprglaze)
+#   .config/omarchy/plugins/huru.fleet        the full-screen retro fleet board:
+#                                             every box's health, image and
+#                                             deployment state and network, a
+#                                             panel with no bar slot of its own,
+#                                             reached from Trigger > Fleet board;
+#                                             its data comes from the fleet probe
+#                                             below
 #   .config/omarchy/extensions/omarchy-menu.jsonc  System > Power profile picker,
 #                                             System > Rebase to another variant
 #                                             (hurubase, via the wrapper below),
-#                                             Trigger > Weather board
+#                                             Trigger > Weather board,
+#                                             Trigger > Fleet board
 #   .local/bin/omarchy-hurunagus-rebase       System > Rebase to another variant:
 #                                             gives hurubase the terminal its
 #                                             prompts need, and fetches hurubase
@@ -54,6 +62,11 @@
 #   .config/omarchy/branding/screensaver.txt  HURUNAGUS idle screensaver art
 #   .config/omarchy/backgrounds/tokyo-night   the Hurunagus wallpaper set
 #   .config/foot/foot.ini                     translucent foot (alpha 0.8)
+#   .hermes/scripts/fleet-probe.py            the fleet board's data layer: one
+#                                             unprivileged JSON snapshot of every
+#                                             box (the local host read directly,
+#                                             remotes over ssh BatchMode), same
+#                                             hosts list as the morning digest
 #
 # ONE thing the payload needs but deliberately does not carry: the HuruPixel pixel
 # face behind the board's HURU-WX wordmark. A font belongs system-wide, not in one

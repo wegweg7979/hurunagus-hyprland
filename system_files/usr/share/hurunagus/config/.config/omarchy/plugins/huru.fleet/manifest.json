@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "huru.fleet",
+  "name": "Fleet board",
+  "version": "1.0.0",
+  "author": "dan",
+  "license": "MIT",
+  "description": "Full-screen retro fleet board: every box's health, image/deployment state and network at a glance. Summon with: omarchy-shell shell toggle huru.fleet",
+  "kinds": [
+    "panel"
+  ],
+  "entryPoints": {
+    "panel": "Panel.qml"
+  }
+}

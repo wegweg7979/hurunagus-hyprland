@@ -81,6 +81,9 @@
     {
       "id": "dan.weatherboard",
       "windUnit": "mph"
+    },
+    {
+      "id": "huru.fleet"
     }
   ],
   "version": 1
