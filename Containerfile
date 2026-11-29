@@ -60,8 +60,8 @@ RUN rm /opt && mkdir /opt
 ## Phase 1/4 -- the stable bulk: repos, the whole package install, system files,
 ## services. This is the ~10 minute part and the one worth reusing.
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
-    --mount=type=cache,dst=/var/cache \
-    --mount=type=cache,dst=/var/log \
+    --mount=type=cache,dst=/var/cache/libdnf5 \
+    --mount=type=tmpfs,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
     ALL_BUST="${ALL_BUST}" /ctx/build.sh base
 
@@ -96,8 +96,8 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
 ## stays cached.
 ARG KERNEL_PIN=7.3.6-2.cachyos1.fc45
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
-    --mount=type=cache,dst=/var/cache \
-    --mount=type=cache,dst=/var/log \
+    --mount=type=cache,dst=/var/cache/libdnf5 \
+    --mount=type=tmpfs,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
     ALL_BUST="${ALL_BUST}" KERNEL_BUST="${KERNEL_BUST}" KERNEL_PIN="${KERNEL_PIN}" \
     /ctx/build.sh kernel
@@ -114,8 +114,8 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
 ## key the phase fails, deliberately.
 ARG SB_SIGNING=on
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
-    --mount=type=cache,dst=/var/cache \
-    --mount=type=cache,dst=/var/log \
+    --mount=type=cache,dst=/var/cache/libdnf5 \
+    --mount=type=tmpfs,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
     --mount=type=secret,id=sb_signing_key,required=false \
     SB_SIGNING="${SB_SIGNING}" \
@@ -125,8 +125,8 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
 ## Phase 4/4 -- the volatile tail: re-resolve the Omedora payload, re-mirror its
 ## SDDM theme, clean build artifacts. Invalidated on every build.
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
-    --mount=type=cache,dst=/var/cache \
-    --mount=type=cache,dst=/var/log \
+    --mount=type=cache,dst=/var/cache/libdnf5 \
+    --mount=type=tmpfs,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
     ALL_BUST="${ALL_BUST}" OMEDORA_BUST="${OMEDORA_BUST}" /ctx/build.sh fresh
 
