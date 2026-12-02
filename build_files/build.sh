@@ -207,6 +207,10 @@ EXTRA_PACKAGES=(
     # for these were removed): brave-origin, Hermes Desktop, cava, rclone,
     # and alsa-lib (the cliamp runtime dep).
     brave-origin
+    # hermes-desktop.rpm is an unsigned GitHub-release download. install_packages
+    # has no --nogpgcheck, so this depends on dnf5's default localpkg_gpgcheck=0
+    # (local RPMs bypass GPG by default). Do NOT "fix" this with a key or a flag
+    # unless that default is ever changed upstream.
     /tmp/hermes-desktop.rpm
     cava
     rclone
@@ -278,25 +282,8 @@ echo "::group:: Installing the Hermes desktop app"
 echo "Installing Hermes Desktop..."
 echo "::endgroup::"
 
-# cliamp - terminal music player (Winamp-inspired) from GitHub releases.
-# Not in Fedora, not built from source (prebuilt release binary). Ships as a
-# plain executable in /usr/bin; links only glibc + libasound, so alsa-lib is
-# its only runtime dep.
-echo "::group:: Installing cliamp (terminal music player)"
-# THE ONE SANCTIONED SOFT FAILURE in this script. cliamp is the media player the
-# user actually uses, but it is not part of the desktop's function: a dead
-# release URL must not block an update that carries fixes for everything else.
-# Every other shipped-software install here goes red on failure.
-if curl -fsSL -o /tmp/cliamp "${CLIAMP_URL}"; then
-    install -Dm0755 /tmp/cliamp /usr/bin/cliamp
-    rm -f /tmp/cliamp
-    # Log line only, so it stays tolerant of a nonzero exit (no audio device in
-    # a build container). The install itself is checked above.
-    echo "cliamp installed: $(/usr/bin/cliamp version 2>/dev/null || true)"
-else
-    echo "warning: failed to download cliamp; shipping without it" >&2
-fi
-echo "::endgroup::"
+# cliamp is installed from the parallel download at the top of this script
+# (fail-fast for hermes, soft-fail for cliamp); this is its only install site.
 
 # cava - the spectrum analyser huruwave draws. A ~90 KB console visualiser that
 # taps the output device's monitor source and prints bar heights, which is why
