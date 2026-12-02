@@ -37,6 +37,19 @@ echo "::endgroup::"
 # Resolve the vendored Omarchy package lists against fedora.toml
 # ---------------------------------------------------------------------------
 fedora_version="$(rpm -E %fedora)"
+
+# Hermes + cliamp downloads start in parallel with the package-list resolver so
+# the GitHub release fetches overlap the repodata re-parse. The resolver reads
+# its inputs from /ctx, not the downloads' temp files, so what runs in the
+# background never touches the resolver's state.
+HERMES_DESKTOP_URL="https://github.com/fathah/hermes-desktop/releases/download/v0.7.7/hermes-desktop-0.7.7.rpm"
+curl -fsSL -o /tmp/hermes-desktop.rpm "${HERMES_DESKTOP_URL}" &
+pid_hermes=$!
+
+CLIAMP_URL="https://github.com/bjarneo/cliamp/releases/download/v2.4.0/cliamp-linux-amd64"
+curl -fsSL -o /tmp/cliamp "${CLIAMP_URL}" &
+pid_cliamp=$!
+
 echo "::group:: Resolving Omarchy's package list (Fedora ${fedora_version})"
 python3 /ctx/fedora-resolve.py \
     --map /ctx/fedora.toml \
@@ -51,6 +64,17 @@ if [[ -s /tmp/hurunagus-coprs.txt ]]; then
         [[ -n "${copr}" ]] || continue
         dnf5 -y copr enable "${copr}"
     done < /tmp/hurunagus-coprs.txt
+fi
+
+# The downloads may still be running when the resolver finishes; wait on them
+# before continuing (hermes is fail-fast; cliamp is the sanctioned soft failure).
+wait "${pid_hermes}"
+if wait "${pid_cliamp}"; then
+    install -Dm0755 /tmp/cliamp /usr/bin/cliamp
+    rm -f /tmp/cliamp
+    echo "cliamp installed: $(/usr/bin/cliamp version 2>/dev/null || true)"
+else
+    echo "warning: failed to download cliamp; shipping without it" >&2
 fi
 
 mapfile -t PACKAGES < /tmp/hurunagus-packages.txt
@@ -179,14 +203,66 @@ EXTRA_PACKAGES=(
     libvirt-daemon-config-network
     libvirt-client
     virt-install
+    # Folded into one dnf5 install_packages call below (the standalone installs
+    # for these were removed): brave-origin, Hermes Desktop, cava, rclone,
+    # and alsa-lib (the cliamp runtime dep).
+    brave-origin
+    # hermes-desktop.rpm is an unsigned GitHub-release download. install_packages
+    # has no --nogpgcheck, so this depends on dnf5's default localpkg_gpgcheck=0
+    # (local RPMs bypass GPG by default). Do NOT "fix" this with a key or a flag
+    # unless that default is ever changed upstream.
+    /tmp/hermes-desktop.rpm
+    cava
+    rclone
+    alsa-lib
 )
+
+# Ephemeral COPRs: installed as a single batched transaction. Enabled just for
+# the install, then disabled again so nothing on the host updates from them.
+EPHEMERAL_COPRS=(
+    wegweg7979/airgraph
+    wegweg7979/huruwave
+    wegweg7979/hurutube
+    wegweg7979/huru-calendar
+    wegweg7979/icloud-for-omarchy
+    wegweg7979/hyprglaze
+    wegweg7979/flea
+)
+EPHEMERAL_COPR_PACKAGES=(
+    airgraph
+    huruwave
+    hurutube
+    huru-calendar
+    icloud-for-omarchy
+    hyprglaze
+    flea
+)
+
+# Batch-install the ephemeral COPR packages in a single transaction, then turn
+# the COPRs back off (enabled only for the install; nothing on the host updates
+# from them).
+echo "::group:: Enabling ephemeral COPRs"
+for copr in "${EPHEMERAL_COPRS[@]}"; do
+    dnf5 -y copr enable "${copr}"
+done
+echo "::endgroup::"
+
+echo "::group:: Installing ephemeral COPR packages"
+dnf5 install -y "${EPHEMERAL_COPR_PACKAGES[@]}"
+echo "::endgroup::"
+
+echo "::group:: Disabling ephemeral COPRs"
+for copr in "${EPHEMERAL_COPRS[@]}"; do
+    dnf5 -y copr disable "${copr}"
+done
+echo "::endgroup::"
 
 # Brave browser repo
 dnf5 -y config-manager addrepo --from-repofile=https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo
-dnf5 -y install brave-origin
 
-# Hermes Desktop (GUI) - download from GitHub releases (not in Fedora repos)
-HERMES_DESKTOP_URL="https://github.com/fathah/hermes-desktop/releases/download/v0.7.7/hermes-desktop-0.7.7.rpm"
+# Hermes Desktop (GUI) - download from GitHub releases (not in Fedora repos).
+# HERMES_DESKTOP_URL is defined above so the fetch can run in parallel with the
+# package-list resolver; the file lands in /tmp and install_packages pulls it in.
 
 echo "::group:: Installing the Hermes desktop app"
 # The Hermes AGENT (CLI) is deliberately NOT installed here. Its official
@@ -204,34 +280,10 @@ echo "::group:: Installing the Hermes desktop app"
 #
 # The desktop app IS a system package, so it is installed here, unguarded.
 echo "Installing Hermes Desktop..."
-curl -fsSL -o /tmp/hermes-desktop.rpm "${HERMES_DESKTOP_URL}"
-dnf5 install -y --nogpgcheck /tmp/hermes-desktop.rpm
-rm -f /tmp/hermes-desktop.rpm
-
 echo "::endgroup::"
 
-# cliamp - terminal music player (Winamp-inspired) from GitHub releases.
-# Not in Fedora, not built from source (prebuilt release binary). Ships as a
-# plain executable in /usr/bin; links only glibc + libasound, so alsa-lib is
-# its only runtime dep.
-CLIAMP_URL="https://github.com/bjarneo/cliamp/releases/download/v2.4.0/cliamp-linux-amd64"
-
-echo "::group:: Installing cliamp (terminal music player)"
-# THE ONE SANCTIONED SOFT FAILURE in this script. cliamp is the media player the
-# user actually uses, but it is not part of the desktop's function: a dead
-# release URL must not block an update that carries fixes for everything else.
-# Every other shipped-software install here goes red on failure.
-if curl -fsSL -o /tmp/cliamp "${CLIAMP_URL}"; then
-    install -Dm0755 /tmp/cliamp /usr/bin/cliamp
-    dnf5 install -y alsa-lib || echo "warning: alsa-lib install failed; cliamp may not play" >&2
-    rm -f /tmp/cliamp
-    # Log line only, so it stays tolerant of a nonzero exit (no audio device in
-    # a build container). The install itself is checked above.
-    echo "cliamp installed: $(/usr/bin/cliamp version 2>/dev/null || true)"
-else
-    echo "warning: failed to download cliamp; shipping without it" >&2
-fi
-echo "::endgroup::"
+# cliamp is installed from the parallel download at the top of this script
+# (fail-fast for hermes, soft-fail for cliamp); this is its only install site.
 
 # cava - the spectrum analyser huruwave draws. A ~90 KB console visualiser that
 # taps the output device's monitor source and prints bar heights, which is why
@@ -239,7 +291,6 @@ echo "::endgroup::"
 # back to a synthetic animation when cava is missing, so a silent absence would
 # be a green build shipping a player whose visualiser quietly does not work.
 echo "::group:: Installing cava (spectrum analyser for huruwave)"
-dnf5 install -y cava
 echo "cava installed: $(rpm -q --qf '%{name}-%{version}-%{release}' cava)"
 echo "::endgroup::"
 
@@ -249,12 +300,7 @@ echo "::endgroup::"
 # (qt6-qtbase/-qtdeclarative/-qtwayland, NetworkManager; iw via Recommends) is
 # already present in this image. The repo is enabled only for the install --
 # unlike the Omedora COPR above, nothing on the host updates from it.
-echo "::group:: Installing airgraph (Wi-Fi channel viewer)"
-dnf5 -y copr enable wegweg7979/airgraph
-dnf5 install -y airgraph
-dnf5 -y copr disable wegweg7979/airgraph
-echo "airgraph installed: $(rpm -q --qf '%{name}-%{version}-%{release}' airgraph)"
-echo "::endgroup::"
+
 
 # huruwave - Omarchy-native music player: YouTube Music, the Apple Music catalog
 # and local files in one window. Same shape as airgraph -- our own app, its own
@@ -270,12 +316,7 @@ echo "::endgroup::"
 #
 # Deliberately unguarded: an image that silently ships without the player is worse
 # than a red build.
-echo "::group:: Installing huruwave (music player)"
-dnf5 -y copr enable wegweg7979/huruwave
-dnf5 install -y huruwave
-dnf5 -y copr disable wegweg7979/huruwave
-echo "huruwave installed: $(rpm -q --qf '%{name}-%{version}-%{release}' huruwave)"
-echo "::endgroup::"
+
 
 # hurutube - a small YouTube player: search, and playback in mpv with VA-API
 # hardware decode. Same shape as the apps above -- our own repo, our own COPR,
@@ -285,12 +326,7 @@ echo "::endgroup::"
 # no dependency this image does not already carry.
 # Deliberately unguarded: an image that silently ships without the player is worse
 # than a red build.
-echo "::group:: Installing hurutube (YouTube player)"
-dnf5 -y copr enable wegweg7979/hurutube
-dnf5 install -y hurutube
-dnf5 -y copr disable wegweg7979/hurutube
-echo "hurutube installed: $(rpm -q --qf '%{name}-%{version}-%{release}' hurutube)"
-echo "::endgroup::"
+
 
 # huru-calendar - iCloud (CalDAV) calendar sync daemon. Headless Go, so unlike
 # the other apps here it drags in no Qt at all; it is the data source behind the
@@ -299,12 +335,7 @@ echo "::endgroup::"
 # image only installs it and turns the repo off again -- nothing on the host
 # consumes it at runtime. Deliberately unguarded: an image that silently ships
 # without the calendar is worse than a red build.
-echo "::group:: Installing huru-calendar (iCloud calendar daemon)"
-dnf5 -y copr enable wegweg7979/huru-calendar
-dnf5 install -y huru-calendar
-dnf5 -y copr disable wegweg7979/huru-calendar
-echo "huru-calendar installed: $(rpm -q --qf '%{name}-%{version}-%{release}' huru-calendar)"
-echo "::endgroup::"
+
 
 # rclone - cloud storage (Google Drive, iCloud Drive) mounted as local folders so
 # the remotes appear in Nautilus like any other filesystem. Plain Fedora repo
@@ -314,7 +345,6 @@ echo "::endgroup::"
 # undiagnosable, so a red build beats an image that quietly lacks it. The
 # per-user rclone.conf carries OAuth tokens and is never baked in here.
 echo "::group:: Installing rclone (cloud storage mounts)"
-dnf5 install -y rclone
 echo "rclone installed: $(rclone version | head -n1)"
 echo "::endgroup::"
 
@@ -327,12 +357,7 @@ echo "::endgroup::"
 # a red build. The suite needs gnome-keyring (the session cookies live there),
 # nothing syncs until the user runs `icloud-session sign-in`, and iCloud Drive
 # stays off until `icloud-drive start` - neither is done by the package.
-echo "::group:: Installing icloud-for-omarchy (iCloud Drive, Photos, sign-in)"
-dnf5 -y copr enable wegweg7979/icloud-for-omarchy
-dnf5 install -y icloud-for-omarchy
-dnf5 -y copr disable wegweg7979/icloud-for-omarchy
-echo "icloud-for-omarchy installed: $(rpm -q --qf '%{name}-%{version}-%{release}' icloud-for-omarchy)"
-echo "::endgroup::"
+
 
 # hyprglaze - the shader wallpaper: GLSL effects on Hyprland's background layer,
 # aware of windows, the cursor and music. NOT ours: upstream is
@@ -348,12 +373,7 @@ echo "::endgroup::"
 # which wraps the packaged hyprglaze@<monitor>.service units and reloads Hyprland
 # on the way out so the Lua watcher the daemon injects is dropped with the Lua
 # state.
-echo "::group:: Installing hyprglaze (Hyprland shader wallpaper daemon)"
-dnf5 -y copr enable wegweg7979/hyprglaze
-dnf5 install -y hyprglaze
-dnf5 -y copr disable wegweg7979/hyprglaze
-echo "hyprglaze installed: $(rpm -q --qf '%{name}-%{version}-%{release}' hyprglaze)"
-echo "::endgroup::"
+
 
 # flea - the Omarchy-native file manager: four views, Quick Look previews, undo on
 # every write, colour tags, ranked search, network places, phones and cameras, and
@@ -369,12 +389,7 @@ echo "::endgroup::"
 # worse than a red build. Nothing here makes it the desktop default: the user runs
 # `flea --default` (folder handler, "Show in folder", Super+Shift+F, file chooser)
 # and `flea --picker`, both undoable with `off`.
-echo "::group:: Installing flea (file manager)"
-dnf5 -y copr enable wegweg7979/flea
-dnf5 install -y flea
-dnf5 -y copr disable wegweg7979/flea
-echo "flea installed: $(rpm -q --qf '%{name}-%{version}-%{release}' flea)"
-echo "::endgroup::"
+
 
 # Every package this image asks for is shipped software, so there is no optional
 # tier: the bulk attempt is retried one package at a time purely to NAME the
@@ -1079,7 +1094,6 @@ echo "::endgroup::"
 
 # ---------------------------------------------------------------------------
 echo "::group:: Cleaning up"
-dnf5 clean all
 rm -rf \
     /run/dnf \
     /run/selinux-policy \
@@ -1087,7 +1101,6 @@ rm -rf \
     /var/lib/dnf \
     /var/lib/fprint \
     /var/lib/rpm-state \
-    /var/cache/libdnf5 \
     /var/log/dnf.log \
     /var/log/dnf.librepo.log \
     /var/log/dnf.rpm.log \
