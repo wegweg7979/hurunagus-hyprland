@@ -70,6 +70,15 @@
 #                                             reached from Trigger > Fleet board;
 #                                             its data comes from the fleet probe
 #                                             below
+#   .config/omarchy/plugins/huru.omacontrol   one window for every Omarchy
+#                                             setting and the machine under it
+#                                             (Hyprland keys, themes, Wi-Fi,
+#                                             bluetooth, disks, processes,
+#                                             packages); a bar-widget plus a
+#                                             service, so the gear on the right
+#                                             opens the window and the service
+#                                             installs its own launcher entry on
+#                                             first use
 #   .config/omarchy/extensions/omarchy-menu.jsonc  System > Power profile picker,
 #                                             System > Rebase to another variant
 #                                             (hurubase, via the wrapper below),

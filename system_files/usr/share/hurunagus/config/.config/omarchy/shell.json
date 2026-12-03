@@ -43,6 +43,12 @@
           "id": "omarchy.tray"
         },
         {
+          "id": "huru.omacontrol",
+          "showActiveSwitchCount": false,
+          "showNetworkWarning": false,
+          "showBatteryWarnings": false
+        },
+        {
           "id": "omarchy.keyboard-layout"
         },
         {
