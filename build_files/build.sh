@@ -167,6 +167,13 @@ EXTRA_PACKAGES=(
     # /usr/lib64/security/pam_fprintd.so unloadable, which logs a dlopen failure
     # on every sudo/PAM authentication.
     fprintd-pam
+    # PAM module that unlocks the LOGIN keyring with the password SDDM already
+    # collected. /etc/pam.d/sddm already carries the pam_gnome_keyring lines
+    # (auth optional + session auto_start), but without this package the module
+    # does not exist, so those lines are inert: every login began with a locked
+    # keyring and an "Unlock Keyring" prompt. gnome-keyring itself is installed;
+    # the -pam split package is what was missing.
+    gnome-keyring-pam
     kf6-kimageformats
     libatomic
     # Btrfs maintenance timers (monthly scrub). Tuned by
