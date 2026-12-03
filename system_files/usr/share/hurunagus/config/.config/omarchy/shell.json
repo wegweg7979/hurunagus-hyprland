@@ -31,7 +31,8 @@
           "windUnit": "mph"
         },
         {
-          "id": "omarchy.media"
+          "id": "omarchy.media",
+          "scrollTitles": false
         },
         {
           "id": "omarchy.system-update"
