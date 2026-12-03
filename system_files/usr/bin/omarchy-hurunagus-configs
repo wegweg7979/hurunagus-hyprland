@@ -201,6 +201,15 @@ unchanged=0
 refused=0
 backed_paths=()
 
+# Stamp a written file so mtime-keyed caches (Quickshell's compiled-QML cache is
+# one) cannot serve an older copy. A payload symlink is stamped on the LINK: the
+# wallpaper symlinks point at /usr/share/backgrounds, and `touch` follows the
+# link into the read-only image, which under `set -e` killed the whole run at the
+# first wallpaper on a machine that did not have them yet.
+stamp() {
+  if [[ -L $1 ]]; then touch -h "$1"; else touch "$1"; fi
+}
+
 # Classify, then write. A payload symlink is reproduced as a symlink; a regular
 # file always ends up a regular file. rm before cp so a symlink sitting at the
 # destination is replaced rather than written through.
@@ -251,13 +260,11 @@ while IFS= read -r -d '' entry; do
         cp -a "$entry" "$dst"
         # cp -a keeps the payload's timestamp, and everything in the image is
         # stamped 1970 for reproducibility. A file that keeps an old mtime reads
-        # as unchanged to mtime-keyed caches, and Quickshell's compiled-QML cache
-        # (~/.cache/quickshell/qmlcache) is one of them: replacing a plugin's QML
-        # this way left the shell running the OLD compiled component, so a new
-        # panel rendered while the previous version stayed on screen. Stamp the
-        # write instead -- content is what decides `identical` above, so this
-        # costs nothing on a replay.
-        touch "$dst"
+        # as unchanged to mtime-keyed caches: replacing a plugin's QML this way
+        # left the shell running the OLD compiled component, so a new panel
+        # rendered while the previous version stayed on screen. Content is what
+        # decides `identical` above, so stamping costs nothing on a replay.
+        stamp "$dst"
       fi
       ;;
     backup)
@@ -271,7 +278,7 @@ while IFS= read -r -d '' entry; do
         cp -a "$dst" "$dst.pre-hurunagus-$ts"
         rm -f "$dst"
         cp -a "$entry" "$dst"
-        touch "$dst"
+        stamp "$dst"
       fi
       ;;
   esac
