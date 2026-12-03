@@ -176,6 +176,23 @@ EXTRA_PACKAGES=(
     gnome-keyring-pam
     kf6-kimageformats
     libatomic
+    # KDE Connect -- the desktop half of the phone-integration protocol, so a
+    # phone (iOS app from the App Store, or Android) can pair with the box over
+    # the LAN. Fedora 45 splits the source package in two and this name is the
+    # one that matters: `kde-connect` carries the binaries a user touches
+    # (kdeconnect-app, kdeconnect-cli, kdeconnect-indicator, the file handler)
+    # and depends on `kdeconnectd`, the D-Bus-activated daemon that owns the
+    # protocol and the TLS pair keys. Deliberately NOT a Flatpak: the daemon has
+    # to reach the session D-Bus, /dev/uinput (remote input) and the user's
+    # clipboard, and the point of this entry is that a fresh box has a working
+    # daemon with no first-run install. Cost measured on this image: 70 packages,
+    # 186 MiB installed (kf6-kirigami2, kf6-kstatusnotifieritem, kf6-kio,
+    # kio-extras, qca-qt6-ossl, fuse-sshfs). Nothing here starts it by itself --
+    # the RPM's own /etc/xdg/autostart entry starts the daemon at graphical login
+    # (systemd's xdg-autostart generator runs on these boxes), and
+    # system_files/etc/xdg/autostart/hurunagus-kdeconnect-indicator.desktop adds
+    # the tray item the RPM only installs application-side.
+    kde-connect
     # Btrfs maintenance timers (monthly scrub). Tuned by
     # /etc/default/btrfsmaintenance, which this image ships.
     btrfsmaintenance
@@ -576,6 +593,10 @@ fi
 # Units shipped by this image: these must be enabled.
 systemctl enable flatpak-system-install.service
 systemctl enable add-default-user-groups.service
+# KDE Connect's ports. firewalld ships the service definition, no zone includes
+# it, and the unit is idempotent (it queries the permanent config first), so it
+# costs one no-op start per boot and repairs a box whose zone was reset.
+systemctl enable kdeconnect-firewall.service
 # The Hermes agent is a PER-USER install, so its provisioning unit is a user unit
 # enabled for every user (it runs in each user's first session, where --system
 # has no meaning).

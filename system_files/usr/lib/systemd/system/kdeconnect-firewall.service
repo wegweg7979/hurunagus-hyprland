@@ -1,0 +1,35 @@
+[Unit]
+Description=Allow KDE Connect through firewalld (TCP/UDP 1714-1764)
+Documentation=man:firewalld(1)
+# firewalld ships a `kdeconnect` service definition, but no stock zone includes
+# it: the public zone these boxes land in carries ssh, mdns and dhcpv6-client
+# only. The phone can then SEE the desktop (discovery is a UDP broadcast to 1716,
+# which is inbound traffic) and still never complete the TCP handshake, which
+# reads on the phone as "device found, pairing never finishes".
+#
+# Wants= rather than Requires=: a box that deliberately turned firewalld off must
+# still boot to a desktop, and this unit's only job is to fix a firewalld config.
+# Wants= also starts firewalld first where it is merely disabled, which is the
+# state the image ships it in.
+Wants=firewalld.service
+After=firewalld.service
+ConditionPathExists=/usr/bin/firewall-cmd
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Runs only when firewalld is actually up, so a masked firewalld leaves this unit
+# "condition failed" (quiet) instead of failed.
+ExecCondition=/usr/bin/systemctl is-active --quiet firewalld
+# Idempotent, and it only ever touches the PERMANENT config: query first, and add
+# + reload only when the service is really missing. A normal boot therefore
+# changes nothing and does not reset runtime firewall state.
+#
+# The zone is firewalld's DEFAULT zone on purpose. That is the zone the Wi-Fi
+# interface sits in, and hardcoding `public` here would silently do nothing on a
+# box whose default zone was changed -- a failure that would look identical to
+# "the phone cannot pair".
+ExecStart=/bin/sh -c '/usr/bin/firewall-cmd --permanent --query-service=kdeconnect >/dev/null 2>&1 || { /usr/bin/firewall-cmd --permanent --add-service=kdeconnect && /usr/bin/firewall-cmd --reload; }'
+
+[Install]
+WantedBy=multi-user.target

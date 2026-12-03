@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=KDE Connect (tray)
+Comment=Device status, pairing prompts and file sends from the omarchy tray widget
+# Absolute, not looked up on PATH: systemd's xdg-autostart generator resolves
+# Exec= against its own minimal PATH and silently skips entries it cannot find.
+# That check is also why this file is harmless on a box without the package.
+Exec=/usr/bin/kdeconnect-indicator
+Icon=kdeconnect
+Terminal=false
+NoDisplay=true
+# Deliberately no OnlyShowIn: KDE's own packaging ships this entry under
+# /usr/share/applications only (NotShowIn=KDE), so on a non-Plasma session
+# nothing autostarts it and the phone would be reachable but invisible. The
+# indicator is a StatusNotifierItem, which is what the bar's omarchy.tray widget
+# hosts. udev's 40-kdeconnect-uinput.rules (shipped by the RPM) gives the seat
+# user /dev/uinput, so remote touchpad/keyboard input works from this process.
