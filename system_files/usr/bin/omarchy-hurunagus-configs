@@ -59,8 +59,10 @@
 #                                             reached from Trigger > Weather board
 #   .config/omarchy/plugins/huru.hyprglaze    the shader wallpaper bar widget
 #                                             (hyprglaze state, per-monitor
-#                                             on/off, effect, theme, audio
-#                                             reactivity; drives omarchy-hyprglaze)
+#                                             on/off, the shader picker, the
+#                                             current effect's speed, theme and
+#                                             audio reactivity; drives
+#                                             omarchy-hyprglaze)
 #   .config/omarchy/plugins/huru.fleet        the full-screen retro fleet board:
 #                                             every box's health, image and
 #                                             deployment state and network, a
@@ -80,6 +82,18 @@
 #   .config/omarchy/branding/screensaver.txt  HURUNAGUS idle screensaver art
 #   .config/omarchy/backgrounds/tokyo-night   the Hurunagus wallpaper set
 #   .config/foot/foot.ini                     translucent foot (alpha 0.8)
+#   .local/share/hyprglaze/shaders            the shader picker's custom
+#                                             fragments -- aurora, clouds,
+#                                             nebula, wave_ring and the rest.
+#                                             hyprglaze's own effects ship in the
+#                                             package; these are the ones written
+#                                             for this desktop, and the picker
+#                                             lists them from
+#                                             ~/.local/share/hyprglaze/shaders,
+#                                             which is the only place it reads.
+#                                             They use the standard uniforms
+#                                             alone, so each file stands on its
+#                                             own -- no sprites, no includes
 #   .hermes/scripts/fleet-probe.py            the fleet board's data layer: one
 #                                             unprivileged JSON snapshot of every
 #                                             box (the local host read directly,

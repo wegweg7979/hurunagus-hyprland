@@ -6,16 +6,21 @@ running and opens a popup with the switches and pickers.
 
 ```
  ▍  Shader wallpaper                    [ ●]      <- click the glyph, or right-click to toggle
-   2 MONITORS · FLUID
+   2 MONITORS · nebula
    ─────────────────────────────────
    MONITORS
    HDMI-A-1                          [ ●]
    DP-1                              [ ○]
    ─────────────────────────────────
    EFFECT
-   Effect            [ fluid        ▾]
+   Effect            [ coral        ▾]      <- a built-in effect
    THEME
    Theme             [ Rosé Pine    ▾]
+   SPEED
+   ─────────────────●─────────────   speed 1.00
+   ─────────────────────────────────
+   SHADER
+   Shader            [ nebula       ▾]      <- custom .frag, or a built-in effect
    ─────────────────────────────────
    AUDIO
    Music reactivity                  [ ●]
@@ -35,29 +40,52 @@ do exactly the same thing:
 | master switch, right-click the glyph | `omarchy-hyprglaze on` / `off` |
 | a monitor's switch | `omarchy-hyprglaze toggle <monitor>` |
 | effect picker | `omarchy-hyprglaze set effect <name>` |
+| shader picker — a custom `.frag` | `omarchy-hyprglaze set shader <name>` |
+| shader picker — a built-in effect | `omarchy-hyprglaze set effect <name>` |
 | theme picker | `omarchy-hyprglaze set theme <name>` |
+| speed slider | `omarchy-hyprglaze set speed <0-8>` |
 | music switch | `omarchy-hyprglaze set music on\|off` |
 | the ⟳ button | `omarchy-hyprglaze set music on\|off --all` |
 
 State comes from `omarchy-hyprglaze status --json`, polled every 20 s when the
-popup is closed and every 4 s while it is open. The effect and theme lists come
-from `hyprglaze --list-effects` / `--list-themes`, so the pickers are never
-stale relative to the binary in the image.
+popup is closed and every 4 s while it is open. The shader list comes from
+`omarchy-hyprglaze shaders --json` — the user's own `.frag` files in
+`~/.local/share/hyprglaze/shaders` plus the built-in effects — and the theme list
+from `hyprglaze --list-themes`, so the pickers are never stale relative to the
+binary in the image.
 
-hyprglaze hot-reloads its config, so changing an effect or a theme lands on
-every running instance at once without restarting anything. Switching a monitor
-on or off starts/stops that monitor's `hyprglaze@<monitor>.service` and takes
-the wallpaper back to Omarchy's own background when the last one stops.
+**One picker, two verbs, on purpose.** A shader can only be selected correctly
+through the verb that matches it: a built-in effect renders its own fragment and
+needs that effect's own uniforms, so it is picked as `set effect <name>` — which
+*also clears any custom `shader` override*, because an override left in place
+would silently win and the effect would look like it did nothing. A custom
+`.frag` uses only the standard uniforms, works under any effect, and is picked as
+`set shader <path>`. The row's description in the list says which kind it is.
+
+**Speed is per effect, and 0 means frozen.** The slider writes the *current*
+effect's `speed` key in `~/.config/hypr/hyprglaze.toml` (`[coral] speed = 0.417`),
+so every effect keeps its own pace and picking another one brings that one's back.
+The range is 0–8 in 0.25 steps and the value reads to two decimals; 0 freezes the
+animation in place rather than hiding it, which is the useful way to park a
+wallpaper you like. An effect with no `speed` in the file shows the daemon's own
+default (1.00), and writing one edits the file line by line through
+`hyprglaze-conf`, so comments and spacing survive.
+
+hyprglaze hot-reloads its config, so changing a shader, an effect, a theme or a
+speed lands on every running instance at once without restarting anything.
+Switching a monitor on or off starts/stops that monitor's
+`hyprglaze@<monitor>.service` and takes the wallpaper back to Omarchy's own
+background when the last one stops.
 
 ## Interactions
 
 - **Left-click** the glyph: open the popup.
 - **Right-click** the glyph: turn the wallpaper on/off — the shortcut worth
   knowing, since the daemon costs GPU time and is the thing people forget is running.
-- **Scroll** over the glyph: step to the next/previous effect.
+- **Scroll** over the glyph: step to the next/previous shader.
 - The glyph dims when nothing is running.
 
-`showLabel` (widget settings) puts the current effect's name beside the glyph
+`showLabel` (widget settings) puts the current shader's name beside the glyph
 instead of just the brush icon.
 
 ## Files

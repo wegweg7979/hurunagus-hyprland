@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # omarchy:summary=Shader wallpaper (hyprglaze): on/off, monitor scoping, settings
-# omarchy:args=<on|off|toggle|status|get|set> [...]
-# omarchy:examples=omarchy hyprglaze on | omarchy hyprglaze set effect coral | omarchy hyprglaze get --json
+# omarchy:args=<on|off|toggle|status|get|set|shaders> [...]
+# omarchy:examples=omarchy hyprglaze on | omarchy hyprglaze set shader nebula | omarchy hyprglaze shaders --json
 
 # hyprglaze renders a GLSL shader wallpaper on the background layer and reacts to
 # windows, the cursor and music. It is NOT a wallpaper replacement: it draws on
@@ -29,14 +29,28 @@
 #
 # Settings live in ONE file, ~/.config/hypr/hyprglaze.toml, which every instance
 # watches with inotify and hot-reloads: writing a key is enough, no restart, no
-# per-monitor duplication. Three keys are exposed here -- effect, theme, music --
-# because those are the ones worth a switch in a panel:
+# per-monitor duplication. The keys exposed here -- effect, shader, theme, music
+# -- are the ones worth a switch in a panel:
 #
-#   set effect <name>   the GLSL effect (validated against the daemon's list)
+#   set effect <name>   the built-in GLSL effect (validated against the daemon's
+#                       list). ALSO clears the `shader` override: a built-in
+#                       effect only ever renders its own fragment, and a stale
+#                       override left behind is why "pick an effect" looks dead.
+#   set shader <name>   a custom fragment. <name> is a file (path, or a stem in
+#                       ~/.local/share/hyprglaze/shaders or the packaged shaders
+#                       dir); `default` clears the override and returns to the
+#                       effect's own shader. hyprglaze reads the value as a path
+#                       and an empty value means "no override".
 #   set theme <name>    the Gogh colour scheme (upstream's own --set-theme writes it)
 #   set music on|off    audio reactivity, for the section the current effect reads
 #                       (music is per-section upstream: `--all` writes every
 #                       section that honours it)
+#
+# `shaders` lists everything the picker can offer: the built-in effects (their
+# shaders ship with the package) and the user's own .frag files. That is the list
+# a settings UI wants, since a shader can only be selected correctly through the
+# verb that matches it -- a built-in effect via `effect` (so its uniforms match
+# its fragment), a custom fragment via `shader`.
 #
 # The file is edited line by line and atomically by hyprglaze-conf, which keeps
 # the user's comments and spacing intact -- never regenerate the file wholesale.
@@ -75,8 +89,18 @@ Wallpaper state:
   status [--json]    Instances, the compositor's layer surface, and the settings.
 
 Settings (hot-reloaded by every running instance):
-  get [--json]       The effective effect, theme and music setting.
+  get [--json]       The effective effect, shader, theme and music setting.
+  shaders [--json]   The selectable shaders: the built-in effects and the custom
+                     .frag files in ~/.local/share/hyprglaze/shaders. A row's
+                     value is what `set effect` (built-ins) or `set shader`
+                     (custom files) accepts, so a picker can feed it straight back.
   set effect <name>  One of the daemon's effects (`hyprglaze --list-effects`).
+                     Clears any custom `shader` override, so the built-in effect
+                     actually renders.
+  set shader <name>  A custom fragment: a path, or a stem found in
+                     ~/.local/share/hyprglaze/shaders or /usr/share/hyprglaze/
+                     shaders; `default` clears the override (the effect's own
+                     shader).
   set theme <name>   One of the Gogh schemes (`hyprglaze --list-themes`).
   set music on|off   Audio reactivity for the current effect's section.
                      --all writes every section that honours music; --section
@@ -94,7 +118,7 @@ case "$action" in
     usage
     exit 0
     ;;
-  on | off | toggle | status | get | set) ;;
+  on | off | toggle | status | get | set | shaders) ;;
   *)
     echo "${0##*/}: unknown action: $action" >&2
     usage >&2
@@ -297,6 +321,78 @@ require_conf() {
   fi
 }
 
+# Where a custom fragment can live, in resolution order: the user's own shaders
+# first (a stem shadows a packaged one of the same name), then the package's.
+shader_dirs() {
+  printf '%s\n' \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/hyprglaze/shaders" \
+    "${HYPRGLAZE_SHADER_DIR:-/usr/share/hyprglaze/shaders}"
+}
+
+# Turn whatever the caller typed into a file hyprglaze will load: an existing
+# path as-is, else a name resolved against the shader dirs. hyprglaze reads the
+# `shader` key as a path (absolute, or relative to its data dir), so hand it one.
+resolve_shader() {
+  local name="$1" dir f
+  if [[ -f $name ]]; then
+    printf '%s\n' "$name"
+    return 0
+  fi
+  while read -r dir; do
+    for f in "$dir/$name" "$dir/$name.frag"; do
+      if [[ -f $f ]]; then
+        printf '%s\n' "$f"
+        return 0
+      fi
+    done
+  done < <(shader_dirs)
+  echo "${0##*/}: no custom shader named '$name'" >&2
+  echo "       looked in: $(shader_dirs | tr '\n' ' ')" >&2
+  echo "       (list them with: ${0##*/} shaders)" >&2
+  return 1
+}
+
+# The user's own .frag files as picker rows. The packaged shaders are NOT listed
+# here: each one belongs to an effect and only renders with that effect's
+# uniforms, so they are reached through `set effect` and appear in `shaders` as
+# the built-in rows instead of as bare files.
+custom_shaders_json() {
+  local dir f out='[]'
+  dir="$(shader_dirs | head -1)"
+  if [[ -d $dir ]]; then
+    for f in "$dir"/*.frag; do
+      [[ -f $f ]] || continue
+      out="$(jq -c --arg v "$f" --arg lbl "$(basename "${f%.frag}")" \
+        '. + [{value: $v, label: $lbl, description: "custom shader"}]' <<<"$out")"
+    done
+  fi
+  printf '%s\n' "$out"
+}
+
+builtin_shaders_json() {
+  have "$BIN" || { printf '[]\n'; return; }
+  "$BIN" --list-effects 2>/dev/null | jq -R -s '
+    split("\n") | map(select(length > 0))
+    | map({value: ("effect:" + .), label: ., description: "built-in effect"})' 2>/dev/null || printf '[]\n'
+}
+
+# Everything a picker should offer, custom files first (they are the point) then
+# the built-in effects. A row's `value` is exactly what `set shader` accepts.
+all_shaders_json() {
+  jq -nc --argjson custom "$(custom_shaders_json)" --argjson builtin "$(builtin_shaders_json)" \
+    '$custom + $builtin'
+}
+
+do_shaders() {
+  local json
+  json="$(all_shaders_json)"
+  if [[ ${1:-} == --json ]]; then
+    printf '%s\n' "$json"
+  else
+    jq -r '.[] | "\(.value)\t\(.label)\t\(.description)"' <<<"$json"
+  fi
+}
+
 # Validate a name against one of the daemon's own lists, so a typo is refused
 # here instead of being written and silently ignored by the config parser.
 in_list() {
@@ -330,11 +426,14 @@ do_get() {
 do_set() {
   require_conf
   if (($# == 0)); then
-    echo "${0##*/}: set needs a key: effect | theme | music" >&2
+    echo "${0##*/}: set needs a key: effect | shader | theme | music | speed" >&2
     exit 2
   fi
-  local key="$1"
+  local key="$1" cfg section value
   shift
+  cfg="$("$CONF" get --json 2>/dev/null || true)"
+  section="$(jq -r '.section' <<<"$cfg" 2>/dev/null)" || section=""
+
   case "$key" in
     effect)
       if (($# == 0)); then
@@ -343,7 +442,72 @@ do_set() {
       fi
       in_list "$1" --list-effects
       "$CONF" set effect "$1" >/dev/null
-      echo "effect: $1  (hot-reloaded by every instance)"
+      # A built-in effect is only ever its own fragment: drop any custom `shader`
+      # override, or the effect is written and then silently not rendered.
+      "$CONF" set shader "" >/dev/null
+      echo "effect: $1  (built-in shader; custom override cleared — hot-reloaded)"
+      ;;
+    shader)
+      if (($# == 0)); then
+        echo "${0##*/}: set shader needs a name (a .frag file/stem, or 'default')" >&2
+        exit 2
+      fi
+      case "$1" in
+        "" | default | none | builtin | built-in)
+          "$CONF" set shader "" >/dev/null
+          echo "shader: the effect's own (override cleared — hot-reloaded)"
+          ;;
+        *)
+          local path
+          path="$(resolve_shader "$1")" || exit 1
+          "$CONF" set shader "$path" >/dev/null
+          echo "shader: $path  (hot-reloaded by every instance)"
+          ;;
+      esac
+      ;;
+    speed)
+      # Per-effect tuning knob: the packaged daemon reads `speed` from this
+      # effect's section (amorphous uses it as a wobble/drift multiplier, coral
+      # as a growth pace in 0.1-8, swarm as base flight speed in px/s). A value
+      # of 0 freezes the effect. Guarded to 0.0-8.0 to stay usable.
+      if (($# == 0)); then
+        echo "${0##*/}: set speed needs a value in 0.0-8.0 or 'default'" >&2
+        exit 2
+      fi
+      local value
+      value="$1"
+      case "$value" in
+        "" | default | none | builtin | built-in)
+          # Drop the override: the effect uses its own built-in speed.
+          python3 - "$HOME/.config/hypr/hyprglaze.toml" "$section" <<'PY' >/dev/null 2>&1
+import re, sys
+path, section = sys.argv[1], sys.argv[2]
+out, in_sec, n = [], False, 0
+for ln in open(path).read().split("\n"):
+    if ln.startswith("[") and ln.endswith("]"):
+        in_sec = True
+    if in_sec and re.match(r"^\s*speed\s*=", ln):
+        n += 1
+        continue
+    out.append(ln)
+open(path, "w").write("\n".join(out))
+sys.exit(0 if n else 1)
+PY
+          echo "speed: using $section's own built-in value (override cleared)"
+          ;;
+        *[!0-9.]*)
+          echo "${0##*/}: set speed needs a number in 0.0-8.0, got '$value'" >&2
+          exit 2
+          ;;
+      esac
+      if ! printf '%s' "$value" | grep -qE '^[0-9]+(\.[0-9]+)?$'; then
+        echo "${0##*/}: set speed: '$value' isn't a plain number in 0.0-8.0" >&2
+        exit 2
+      fi
+      local clamped
+      clamped="$(python3 -c 'import sys; print(f"{max(0.0, min(8.0, float(sys.argv[1]))):.4g}")' "$value")"
+      "$CONF" set speed "$clamped" --section "$section" >/dev/null
+      echo "speed: $clamped  [$section]  (hot-reloaded by every instance)"
       ;;
     theme)
       if (($# == 0)); then
@@ -380,7 +544,7 @@ do_set() {
       "$CONF" set music "$value" "$@"
       ;;
     *)
-      echo "${0##*/}: unknown setting '$key' (effect | theme | music)" >&2
+      echo "${0##*/}: unknown setting '$key' (effect | shader | theme | music)" >&2
       exit 2
       ;;
   esac
@@ -462,9 +626,11 @@ do_status() {
     local cfg
     cfg="$("$CONF" get --json 2>/dev/null || true)"
     if [[ -n $cfg ]]; then
-      printf '  settings:   effect=%s theme=%s music=%s\n' \
+      printf '  settings:   effect=%s shader=%s theme=%s speed=%s music=%s\n' \
         "$(jq -r '.effect' <<<"$cfg")" \
+        "$(jq -r 'if (.shader // "") == "" then "(effect default)" else (.shader | split("/") | last) end' <<<"$cfg")" \
         "$(jq -r '.theme // "(default)"' <<<"$cfg")" \
+        "$(jq -r 'if .speed == null then "(default)" else (.speed | tonumber | tostring) end' <<<"$cfg")" \
         "$(jq -r 'if .music == null then "on (default)" else (if .music then "on" else "off" end) end' <<<"$cfg")"
     fi
   fi
@@ -476,5 +642,6 @@ case "$action" in
   status) do_status "$@" ;;
   get) do_get "$@" ;;
   set) do_set "$@" ;;
+  shaders) do_shaders "$@" ;;
   toggle) do_toggle "$@" ;;
 esac

@@ -44,8 +44,12 @@ MUSIC_SECTIONS = [
 # Effect -> the section its params come from (effects.zig paramSection).
 SHARED_SECTIONS = {"starfield": "visualizer", "milkdrop": "visualizer", "ai-buddy": "buddy"}
 
-STRING_KEYS = ("effect", "theme", "shader")
+STRING_KEYS = ("effect", "theme", "shader", "speed")
 BOOL_KEYS = ("music",)
+# The only numeric key a settings UI writes: the daemon reads it with
+# getFloat, which accepts the quoted string too, but canonical TOML keeps
+# numbers unquoted, so emit it bare.
+NUMERIC_KEYS = ("speed",)
 
 
 def config_path():
@@ -75,6 +79,13 @@ def cmd_path():
     print(config_path())
 
 
+def shader_short(value):
+    """A shader path as the user reads it: the file stem, or '(default)'."""
+    if not value:
+        return "(default: the effect's own shader)"
+    return os.path.basename(str(value))
+
+
 def cmd_get(as_json):
     path = config_path()
     cfg = load(path)
@@ -88,7 +99,11 @@ def cmd_get(as_json):
         "theme": cfg.get("theme"),
         "output": cfg.get("output"),
         "section": section,
-        # null means "not set in the file": the daemon's own default is true.
+        # The custom fragment override, if any. "" or absent = the effect's
+        # own shader; hyprglaze treats an empty value as "no override".
+        "shader": cfg.get("shader"),
+        # null = the effect's own default (no per-effect speed set in the file).
+        "speed": sec.get("speed"),
         "music": sec.get("music"),
         "music_sections": MUSIC_SECTIONS,
     }
@@ -97,6 +112,8 @@ def cmd_get(as_json):
         return
     print(f"config:  {data['path']}{'' if data['exists'] else '  (absent: defaults are in use)'}")
     print(f"effect:  {data['effect']}")
+    print(f"shader:  {shader_short(data['shader'])}")
+    print(f"speed:   {data['speed'] if data['speed'] is not None else '(effect default)'}")
     print(f"theme:   {data['theme'] if data['theme'] is not None else '(default)'}")
     print(f"music:   {'on' if data['music'] is not False else 'off'}  [{section}]")
 
@@ -113,8 +130,10 @@ def literal(key, value):
         if v in ("off", "false", "0", "no"):
             return "false"
         sys.exit(f"hyprglaze-conf: {key} takes on/off, not '{value}'")
-    if key not in STRING_KEYS:
-        sys.exit(f"hyprglaze-conf: refusing to write unknown key '{key}'")
+    # speed is the only numeric key the UI writes: keep it unquoted so the TOML
+    # stays canonical and the daemon's getFloat reads it as a number.
+    if key in NUMERIC_KEYS and re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", value):
+        return value
     if any(c in value for c in ('"', "\\", "\n", "\r")):
         sys.exit(f"hyprglaze-conf: refusing to write {key} with quotes/escapes in it")
     return json.dumps(value)

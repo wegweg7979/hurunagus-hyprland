@@ -51,7 +51,13 @@ Panel {
   readonly property string effect: pendingEffect !== "" ? pendingEffect : (status.effect ? String(status.effect) : "")
   readonly property string theme: pendingTheme !== "" ? pendingTheme : (status.theme ? String(status.theme) : "")
   readonly property bool musicOn: status.music !== false
+  // The active effect's `speed` (0 = frozen), or 1.0 when the file has none.
+  readonly property real speed: status.speed ?? 1.0
+  property string pendingSpeed: ""
+  property string pendingShader: ""
+  readonly property string shader: pendingShader !== "" ? pendingShader : (status.shader ? String(status.shader) : "")
   readonly property var monitorRows: buildMonitorRows()
+  property var shaderOptions: []
   readonly property bool configured: installed && (monitorRows.length > 0 || anyRunning)
 
   readonly property color fg: barForeground
@@ -87,6 +93,7 @@ Panel {
   function loadLists() {
     if (!effectsProc.running && effects.length === 0) effectsProc.running = true
     if (!themesProc.running && themes.length === 0) themesProc.running = true
+    if (!shaderProc.running && shaderOptions.length === 0) shaderProc.running = true
   }
 
   // Optimistic, like the power-profile widget: the switch turns over on click and
@@ -116,6 +123,28 @@ Panel {
     if (name === "" || name === root.theme) return
     pendingTheme = name
     run(["set", "theme", name])
+  }
+
+  function setSpeed(v) {
+    var s = Math.max(0, Math.min(8, Number(v)))
+    if (s === root.speed) return
+    pendingSpeed = s
+    run(["set", "speed", String(s)])
+  }
+
+  function setShader(v) {
+    if (v === "" || v === root.shader) return
+    pendingShader = v
+    if (v.startsWith("effect:")) {
+      run(["set", "effect", v.slice(6)])
+    } else {
+      run(["set", "shader", v])
+    }
+  }
+
+  function pendingSpeedSettled(parsed) {
+    if (pendingSpeed === "") return true
+    return String(parsed.speed ?? null) === String(pendingSpeed)
   }
 
   function setMusic(on) {
@@ -159,8 +188,9 @@ Panel {
         if (parsed && typeof parsed === "object") {
           root.status = parsed
           // The daemon's own answer wins once an action has settled.
-          if (root.pendingEffect !== "" && parsed.effect === root.pendingEffect) root.pendingEffect = ""
+          if (root.pendingSpeedSettled(parsed)) root.pendingSpeed = ""
           if (root.pendingTheme !== "" && parsed.theme === root.pendingTheme) root.pendingTheme = ""
+          if (root.pendingShader !== "" && parsed.shader === root.pendingShader) root.pendingShader = ""
         }
       }
     }
@@ -196,6 +226,18 @@ Panel {
           if (name !== "") next.push({ value: name, label: name })
         }
         root.themes = next
+      }
+    }
+  }
+
+  Process {
+    id: shaderProc
+    command: [root.cmd, "shaders", "--json"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var parsed = JSON.parse(String(text || "[]"))
+        root.shaderOptions = parsed || []
       }
     }
   }
@@ -438,7 +480,59 @@ Panel {
             onChanged: function(v) { root.setTheme(v) }
           }
 
+          // ---------- Speed ----------
+          PanelSectionHeader {
+            text: "SPEED"
+            foreground: root.bar.foreground
+            fontFamily: root.fontFam
+          }
+
+          Item {
+            width: column.width
+            implicitHeight: Math.max(speedSlider.implicitHeight, speedText.implicitHeight)
+            PanelSlider {
+              id: speedSlider
+              bar: root.bar
+              anchors.fill: parent
+              anchors.leftMargin: Style.space(6)
+              anchors.rightMargin: Style.space(72)
+              minimum: 0
+              maximum: 8
+              step: 0.25
+              tickCount: 33
+              value: root.speed
+              onMoved: function(v) { root.setSpeed(v) }
+            }
+            Text {
+              id: speedText
+              font.family: root.fontFam
+              color: root.bar.foreground
+              text: "speed " + (root.speed === 0 ? "0 (paused)" : root.speed.toFixed(2))
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+            }
+          }
+
           PanelSeparator { foreground: root.bar.foreground }
+
+          // ---------- Shader ----------
+          PanelSectionHeader {
+            text: "SHADER"
+            foreground: root.bar.foreground
+            fontFamily: root.fontFam
+          }
+
+          SearchableDropdown {
+            width: parent.width
+            label: "Shader"
+            fontFamily: root.fontFam
+            foreground: root.bar.foreground
+            background: root.bar.background
+            placeholderText: "Search shaders (" + root.shaderOptions.length + ")..."
+            options: root.shaderOptions
+            value: root.shader
+            onChanged: function(v) { root.setShader(v) }
+          }
 
           // ---------- Audio ----------
           PanelSectionHeader {
