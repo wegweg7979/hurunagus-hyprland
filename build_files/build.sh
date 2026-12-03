@@ -227,6 +227,7 @@ EPHEMERAL_COPRS=(
     wegweg7979/icloud-for-omarchy
     wegweg7979/hyprglaze
     wegweg7979/flea
+    wegweg7979/radio-atlas
 )
 EPHEMERAL_COPR_PACKAGES=(
     airgraph
@@ -236,6 +237,7 @@ EPHEMERAL_COPR_PACKAGES=(
     icloud-for-omarchy
     hyprglaze
     flea
+    radio-atlas
 )
 
 # Batch-install the ephemeral COPR packages in a single transaction, then turn
