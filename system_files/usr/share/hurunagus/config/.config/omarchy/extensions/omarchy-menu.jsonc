@@ -44,6 +44,18 @@
   "system.rebase.silverblue": {"icon":"\uf17c","label":"Silverblue + Niri + DMS","description":"the Silverblue line with the Niri session","when":"omarchy-cmd-present omarchy-hurunagus-rebase","action":"omarchy-hurunagus-rebase ghcr.io/wegweg7979/hurunagus-silverblue:latest"},
   "system.rebase.ublue": {"icon":"\uf17c","label":"uBlue + Niri + DMS","description":"the ublue image-template line with the Niri session","when":"omarchy-cmd-present omarchy-hurunagus-rebase","action":"omarchy-hurunagus-rebase ghcr.io/wegweg7979/hurunagus-ublue:latest"},
   "system.rebase.check": {"icon":"\uf00c","label":"Check the rebase plan (changes nothing)","description":"hurubase --check against the image this machine runs now","when":"omarchy-cmd-present omarchy-hurunagus-rebase","action":"omarchy-hurunagus-rebase --check"},
+  // The same helper in a window (hururebase): the plan parsed per section, the
+  // run under a pty so hurubase's own [y/N] is answered there, and the apply
+  // step handed to foot when sudo wants a password.  It picks the address from
+  // hurubase --list, so this row needs no variant of its own.
+  "system.rebase.window": {"icon":"\uf2d0","label":"Rebase in a window","aliases":["hururebase"],"description":"hurubase's plan, prompts and run, in one window","when":"omarchy-cmd-present hururebase","action":"hururebase"},
+
+  // The payload replay (hurureplay): the image ships its config deltas, an atomic
+  // rebase never seeds them into an existing $HOME, and this is the window that
+  // says when that has happened and runs omarchy-hurunagus-configs with the
+  // --no-theme switch on hand.  The RPM's autostart entry runs the same check at
+  // login, silently, and opens this window only when a replay is due.
+  "system.replay-configs": {"icon":"\uf01e","label":"Replay Hurunagus configs","aliases":["hurureplay","replay"],"description":"omarchy-hurunagus-configs, when $HOME has drifted from the image","when":"omarchy-cmd-present hurureplay","action":"hurureplay"},
 
   // The full-screen retro weather board (dan.weatherboard, from the plugins
   // directory above). A panel has no bar slot to be clicked, so the menu row is

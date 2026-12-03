@@ -228,6 +228,12 @@ EPHEMERAL_COPRS=(
     wegweg7979/hyprglaze
     wegweg7979/flea
     wegweg7979/radio-atlas
+    # The two windows onto the payload loop: hurureplay says when
+    # omarchy-hurunagus-configs needs running after a rebase (its RPM also ships
+    # the /etc/xdg/autostart check), and hururebase is hurubase with its plan,
+    # prompts and privilege handoff in one window.
+    wegweg7979/hurureplay
+    wegweg7979/hururebase
 )
 EPHEMERAL_COPR_PACKAGES=(
     airgraph
@@ -238,6 +244,8 @@ EPHEMERAL_COPR_PACKAGES=(
     hyprglaze
     flea
     radio-atlas
+    hurureplay
+    hururebase
 )
 
 # Batch-install the ephemeral COPR packages in a single transaction, then turn
