@@ -25,13 +25,14 @@ The best of Linux in one distro.
 - Google drive ready to login.
 - Hyprglaze shader wallpaper- ported to fedora, menu bar widget controls.
 - Huruwave - Apple music and Youtube music player (paid accounts with those services required)- browser sign in needed. 
-- Hurutube - small Youtube video player: no algorithm, no shorts, no likes. Just search and play.
-- Hurureplay - says when the image's config payload needs replaying after a rebase, and runs it with the --no-theme switch on hand.
-- Hururebase - hurubase in a window: its plan, its own prompts, its privilege handoff.
+- Hurutube - small Youtube video player: no algorithm, no shorts, no likes. Just search and play. (paid youtube premium account required)
+- Hurureplay - keeps configs (in home and other mutable dirs) up to date with image.
+- Hururebase - helper tool for rebase between different images.
 - Huru-wx - Detailed weather forcast & dashboard  
 - Pre-install list of flatpak software.
 - Hermes agent and opencode ready.
 - Btrfs maintenance - monthly checking.
+- FleetMsg - LAN only ssh chat. 
 
 
 Be aware installed apps and features will be added or removed as I see fit at
