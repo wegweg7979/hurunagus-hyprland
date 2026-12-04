@@ -75,4 +75,12 @@
   // Its data comes from .hermes/scripts/fleet-probe.py below; with that script
   // missing the board still opens and reports the probe as unavailable.
   "trigger.fleet-board": {"icon":"\uf233","label":"Fleet board","aliases":["fleet-board","fleet"],"description":"every machine's health, deployment state and network, on the focused monitor","action":"omarchy-shell shell summon huru.fleet"},
+
+  // OmaControl, the settings window, installed from its COPR by
+  // build_files/build.sh. It is an app of its own now, not the bar plugin whose
+  // gear used to open it, so there is no widget to click: on a fresh machine
+  // this row and the app launcher are how it is reached. Bind a key to
+  // `omacontrol` yourself if you want one -- the payload must not own
+  // ~/.config/hypr/bindings.lua, which flea and the user also write.
+  "setup.omacontrol": {"icon":"\uf013","label":"OmaControl","aliases":["omacontrol","settings"],"description":"every Omarchy and Hyprland setting in one window","action":"omacontrol"},
 }

@@ -70,20 +70,17 @@
 #                                             reached from Trigger > Fleet board;
 #                                             its data comes from the fleet probe
 #                                             below
-#   .config/omarchy/plugins/huru.omacontrol   one window for every Omarchy
-#                                             setting and the machine under it
-#                                             (Hyprland keys, themes, Wi-Fi,
-#                                             bluetooth, disks, processes,
-#                                             packages); a bar-widget plus a
-#                                             service, so the gear on the right
-#                                             opens the window and the service
-#                                             installs its own launcher entry on
-#                                             first use
 #   .config/omarchy/extensions/omarchy-menu.jsonc  System > Power profile picker,
 #                                             System > Rebase to another variant
 #                                             (hurubase, via the wrapper below),
 #                                             Trigger > Weather board,
-#                                             Trigger > Fleet board
+#                                             Trigger > Fleet board,
+#                                             Setup > OmaControl
+#
+# OmaControl is NOT in this payload any more: it is its own Quickshell app,
+# installed from the wegweg7979/omacontrol COPR by build_files/build.sh, so the
+# settings window and its launcher entry come from the package and the menu row
+# above points at the app rather than a bar plugin.
 #   .local/bin/omarchy-hurunagus-rebase       System > Rebase to another variant:
 #                                             gives hurubase the terminal its
 #                                             prompts need, and fetches hurubase

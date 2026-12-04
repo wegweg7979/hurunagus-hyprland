@@ -252,6 +252,10 @@ EPHEMERAL_COPRS=(
     wegweg7979/hyprglaze
     wegweg7979/flea
     wegweg7979/radio-atlas
+    # The settings window: its own Quickshell app now, not the bar widget whose
+    # plugin directory used to ride the payload. Installed here so a fresh
+    # machine has it without the plugin, and reached from Setup in the menu.
+    wegweg7979/omacontrol
     # The two windows onto the payload loop: hurureplay says when
     # omarchy-hurunagus-configs needs running after a rebase (its RPM also ships
     # the /etc/xdg/autostart check), and hururebase is hurubase with its plan,
@@ -268,6 +272,7 @@ EPHEMERAL_COPR_PACKAGES=(
     hyprglaze
     flea
     radio-atlas
+    omacontrol
     hurureplay
     hururebase
 )
