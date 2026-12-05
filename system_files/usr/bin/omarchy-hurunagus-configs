@@ -86,7 +86,19 @@
 #                                             prompts need, and fetches hurubase
 #                                             into ~/.cache when missing
 #   .config/omarchy/branding/screensaver.txt  HURUNAGUS idle screensaver art
-#   .config/omarchy/backgrounds/tokyo-night   the Hurunagus wallpaper set
+#   .config/omarchy/themes/<slug>             nine wallpaper themes, one per
+#                                             colour world: gantry, voltage,
+#                                             foundry, synth, prism, workbench,
+#                                             canopy, glacier, iris. colors.toml
+#                                             only -- every other themed config
+#                                             is rendered from it -- plus a
+#                                             backgrounds/ of absolute symlinks
+#                                             into /usr/share/backgrounds/
+#                                             hurunagus, so the payload carries
+#                                             no megabytes of wallpaper. `bg
+#                                             next` therefore cycles inside one
+#                                             palette instead of dragging a cold
+#                                             theme over a warm photo
 #   .config/foot/foot.ini                     translucent foot (alpha 0.8)
 #   .local/share/hyprglaze/shaders            the shader picker's custom
 #                                             fragments -- aurora, clouds,
