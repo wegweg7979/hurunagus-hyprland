@@ -31,6 +31,14 @@ echo "::endgroup::"
 
 echo "::group:: Installing the Omarchy runtime (Omedora)"
 dnf5 install -y omedora omedora-settings
+# The fork's two data packages from the same COPR:
+#   omarchy-themes-hurunagus  our extra theme stills (4.6 moved all stills out
+#                             of the runtime RPM into data packages; the stock
+#                             ones arrive via omedora's Requires on
+#                             omarchy-themes-backgrounds)
+#   omarchy-speedtest         the client `omarchy network speedtest` and the
+#                             speed-test panel call
+dnf5 install -y omarchy-themes-hurunagus omarchy-speedtest
 echo "::endgroup::"
 
 # ---------------------------------------------------------------------------
