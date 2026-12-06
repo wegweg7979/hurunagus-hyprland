@@ -270,6 +270,10 @@ EPHEMERAL_COPRS=(
     # prompts and privilege handoff in one window.
     wegweg7979/hurureplay
     wegweg7979/hururebase
+    # The RTSP camera wall: one ffmpeg child per camera, decoded to MJPEG and
+    # drawn by Qt Quick -- deliberately no Qt Multimedia. ffmpeg is already in
+    # this image (negativo17), so the app's own Requires resolves to what ships.
+    wegweg7979/huru-cam
 )
 EPHEMERAL_COPR_PACKAGES=(
     airgraph
@@ -283,6 +287,7 @@ EPHEMERAL_COPR_PACKAGES=(
     omacontrol
     hurureplay
     hururebase
+    huru-cam
 )
 
 # Batch-install the ephemeral COPR packages in a single transaction, then turn
