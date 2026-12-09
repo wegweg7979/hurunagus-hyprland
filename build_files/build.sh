@@ -166,7 +166,6 @@ EXTRA_PACKAGES=(
     sddm-wayland-generic
     xorg-x11-server-Xwayland
     polkit
-    firefox
     adwaita-fonts-all
     igt-gpu-tools
     lm_sensors
@@ -1152,6 +1151,15 @@ echo "::group:: Trimming unused packages"
 # deliberately absent from the list below.
 #
 #   nvidia-gpu-firmware    NVIDIA firmware blobs; this desktop is Intel iGPU.
+#   firefox, -langpacks    BASE-inherited (base-main ships firefox), so the
+#                          EXCLUDED_PACKAGES filter above cannot drop it -- only
+#                          this block can. brave-origin is the session browser
+#                          and the Chromium flatpak is the second one, so
+#                          nothing needs it, and an installed firefox is a live
+#                          hazard for the web-app resolver: Fedora's firefox
+#                          entry can win the mimeapps answer over brave. Costs
+#                          348 MiB (300 + 48), measured: the removal takes
+#                          exactly these 2 packages and no dependent.
 #   glibc-all-langpacks    all 200+ locales. LANG=en_GB.UTF-8 needs only the
 #                          `en` langpack, which EXTRA_PACKAGES now installs;
 #                          removing this without that would strand the host on C.
@@ -1182,6 +1190,7 @@ echo "::group:: Trimming unused packages"
 # Transaction preview before spending a build (changes nothing):
 #   dnf5 remove -y --assumeno <the list below>
 dnf5 remove -y \
+    firefox \
     nvidia-gpu-firmware \
     glibc-all-langpacks \
     python3-botocore \
