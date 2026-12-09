@@ -85,6 +85,56 @@ else
     echo "warning: failed to download cliamp; shipping without it" >&2
 fi
 
+# ---------------------------------------------------------------------------
+# yt-dlp PO token provider (Rust port)
+# ---------------------------------------------------------------------------
+# YouTube can refuse a media URL to anything that cannot present a PO ("proof of
+# origin") token: a short-lived string only YouTube's BotGuard JavaScript mints.
+# yt-dlp cannot run that payload itself, so a local minter does (bgutil-pot, as
+# bgutil-pot.service) and the plugin shipped in /usr/share/yt-dlp/plugins asks it
+# per video. The binary is a single Rust build whose only dependencies are glibc
+# and openssl, so nothing else is installed for it.
+#
+# Measured 2026-12-09 on this fleet's IP: without a token 7 of 8 videos fetched,
+# with one 7 of 8 -- and the same videos went 403 -> 206 the moment a real
+# session was supplied. So this is not a fix for the sign-in wall; it is what to
+# have when the IP is the thing being challenged, for one binary and one unit.
+BGUTIL_POT_VERSION="v0.8.1"
+BGUTIL_POT_URL="https://github.com/jim60105/bgutil-ytdlp-pot-provider-rs/releases/download/${BGUTIL_POT_VERSION}"
+BGUTIL_POT_ZIP_SHA256="99fd83b98fa93b193d6a3b69dc74410d76e7a2b889868c54d16121cac9060344"
+case "$(uname -m)" in
+    x86_64)  pot_asset="bgutil-pot-linux-x86_64"
+             pot_sha256="e7c264a574fa2705b6e5dc62283a8a4e80130f27b9d7e9df44e6b09aa6151a87" ;;
+    aarch64) pot_asset="bgutil-pot-linux-aarch64"
+             pot_sha256="4f4a1f681dba45e695e1c14d314517da180a1fd374afd09d634fd80ef6d0284b" ;;
+    *)       pot_asset="" ;;
+esac
+
+if [[ -n "${pot_asset}" ]]; then
+    echo "::group:: PO token provider (bgutil-pot ${BGUTIL_POT_VERSION}, ${pot_asset})"
+    curl -fsSL -o /tmp/bgutil-pot "${BGUTIL_POT_URL}/${pot_asset}"
+    echo "${pot_sha256}  /tmp/bgutil-pot" | sha256sum -c -
+    install -Dm0755 /tmp/bgutil-pot /usr/bin/bgutil-pot
+    rm -f /tmp/bgutil-pot
+    # A binary that cannot run is worse than none: it would make every resolve
+    # report the provider as present-but-broken.
+    /usr/bin/bgutil-pot --version
+
+    curl -fsSL -o /tmp/bgutil-pot-plugin.zip "${BGUTIL_POT_URL}/bgutil-ytdlp-pot-provider-rs.zip"
+    echo "${BGUTIL_POT_ZIP_SHA256}  /tmp/bgutil-pot-plugin.zip" | sha256sum -c -
+    mkdir -p /usr/share/yt-dlp/plugins/bgutil-ytdlp-pot-provider
+    python3 -c 'import zipfile, sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' \
+        /tmp/bgutil-pot-plugin.zip /usr/share/yt-dlp/plugins/bgutil-ytdlp-pot-provider
+    rm -f /tmp/bgutil-pot-plugin.zip
+    # /etc/yt-dlp.conf (system_files) points yt-dlp at this directory; without it
+    # the plugin is on disk and never loaded.
+    test -f /usr/share/yt-dlp/plugins/bgutil-ytdlp-pot-provider/yt_dlp_plugins/extractor/getpot_bgutil_http.py
+    echo "PO token provider installed"
+    echo "::endgroup::"
+else
+    echo "warning: no bgutil-pot build for $(uname -m); shipping without PO tokens" >&2
+fi
+
 mapfile -t PACKAGES < /tmp/hurunagus-packages.txt
 
 # Packages we deliberately do not ship, even though Omarchy's base list

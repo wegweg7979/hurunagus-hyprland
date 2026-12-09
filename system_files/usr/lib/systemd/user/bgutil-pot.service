@@ -1,0 +1,20 @@
+[Unit]
+Description=PO token (BotGuard) minter for yt-dlp
+Documentation=https://github.com/jim60105/bgutil-ytdlp-pot-provider-rs
+# No network-online.target here: it is system-scope, so a user unit's dependency
+# on it resolves to nothing. The minter retries its own requests, and a resolve
+# that arrives before it is up just reports the provider unavailable.
+After=graphical-session.target
+
+[Service]
+Type=simple
+# Loopback only. The server is unauthenticated by design (it mints a token for
+# whatever asks), so it must never be reachable from the LAN.
+ExecStart=/usr/bin/bgutil-pot server --host 127.0.0.1 --port 4416
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target
