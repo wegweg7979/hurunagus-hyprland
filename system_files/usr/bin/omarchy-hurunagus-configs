@@ -19,6 +19,9 @@
 #                                             left (huru.workspaces), media
 #                                             in the centre, idle 300/900, Power
 #                                             profile widget on the right, no
+#                                             agents widget (the agent panel
+#                                             earns nothing on these boxes),
+#                                             no
 #                                             world clock, the Huru Calendar icon
 #                                             next to the clock, the retro weather
 #                                             pill beside it, the shader wallpaper
