@@ -1,25 +1,18 @@
 {
   "bar": {
+    "background": "opaque",
     "layout": {
-      "left": [
+      "center": [
         {
-          "id": "omarchy.menu"
-        },
-        {
-          "id": "huru.workspaces"
+          "id": "omarchy.clock",
+          "format": "ddd d MMM HH:mm",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "verticalFormat": "HH\n—\nmm"
         }
       ],
       "centerBegin": [
         {
           "id": "omarchy.indicators"
-        }
-      ],
-      "center": [
-        {
-          "format": "dddd HH:mm",
-          "formatAlt": "d MMMM 'W'ww yyyy",
-          "id": "omarchy.clock",
-          "verticalFormat": "HH\n—\nmm"
         }
       ],
       "centerEnd": [
@@ -36,6 +29,14 @@
         },
         {
           "id": "omarchy.system-update"
+        }
+      ],
+      "left": [
+        {
+          "id": "omarchy.menu"
+        },
+        {
+          "id": "huru.workspaces"
         }
       ],
       "right": [
@@ -61,7 +62,7 @@
           "id": "omarchy.audio"
         },
         {
-          "id": "omarchy.monitor"
+          "id": "dan.display"
         },
         {
           "id": "huru.hyprglaze"
@@ -71,8 +72,10 @@
         }
       ]
     },
-    "position": "bottom",
-    "background": "opaque"
+    "position": "bottom"
+  },
+  "dock": {
+    "visibility": "off"
   },
   "idle": {
     "lock": 900,

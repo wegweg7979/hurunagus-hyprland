@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "dan.display",
+  "name": "Display",
+  "version": "1.0.0",
+  "author": "dan — fork of Omarchy's omarchy.monitor",
+  "description": "Brightness slider, laptop display controls, and a row per display to turn each screen off or back on",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Display",
+    "description": "Brightness, resolution, layout — and each screen's power",
+    "category": "System",
+    "allowMultiple": false
+  }
+}

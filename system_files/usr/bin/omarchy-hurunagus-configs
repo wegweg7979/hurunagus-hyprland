@@ -22,7 +22,10 @@
 #                                             world clock, the Huru Calendar icon
 #                                             next to the clock, the retro weather
 #                                             pill beside it, the shader wallpaper
-#                                             widget next to the monitor widget
+#                                             widget next to the Display widget
+#                                             (dan.display, the omarchy.monitor
+#                                             fork), clock as "ddd d MMM HH:mm",
+#                                             dock hidden
 #   .config/omarchy/shell.toml                shell base-size 18, bar height 30
 #   .config/omarchy/plugins/thord.powerprofile the CPU power profile bar widget
 #   .config/omarchy/plugins/huru.workspaces   Workspaces, stripped: five plain
@@ -57,6 +60,14 @@
 #   .config/omarchy/plugins/dan.weatherboard  the full-screen retro weather board,
 #                                             a panel with no bar slot of its own:
 #                                             reached from Trigger > Weather board
+#   .config/omarchy/plugins/dan.display       the Display bar widget: Omarchy's
+#                                             omarchy.monitor fork, adding a
+#                                             per-display power section (turn one
+#                                             screen off or back on via
+#                                             hyprctl eval, the last one
+#                                             protected). Stock monitor has no
+#                                             such row, so this is a fork and not
+#                                             a duplicate
 #   .config/omarchy/plugins/huru.hyprglaze    the shader wallpaper bar widget
 #                                             (hyprglaze state, per-monitor
 #                                             on/off, the shader picker, the
