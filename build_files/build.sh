@@ -324,11 +324,12 @@ echo "::endgroup::"
 # session was supplied. So this is not a fix for the sign-in wall; it is what to
 # have when the IP is the thing being challenged, for one binary and one unit.
 #
-# It sits HERE, after the package install, for a measured reason: the binary links
-# libssl.so.3, and running it earlier in this phase died with "error while loading
-# shared libraries: libssl.so.3: cannot open shared object file" -- the first
-# image build with this block failed exactly there. The --version check below is
-# what caught it, so keep the check AND keep it after the transaction.
+# It sits HERE, after the package install, and it installs ITS OWN dependency, for a
+# measured reason: the binary links OpenSSL 3, Fedora 45 ships OpenSSL 4, and
+# libssl.so.3 / libcrypto.so.3 live in the compat package `openssl3-libs`, which
+# nothing else in this image pulls in. The first two builds of this block failed
+# exactly there ("error while loading shared libraries: libssl.so.3"), and the
+# --version check below is what named it -- keep both.
 BGUTIL_POT_VERSION="v0.8.1"
 BGUTIL_POT_URL="https://github.com/jim60105/bgutil-ytdlp-pot-provider-rs/releases/download/${BGUTIL_POT_VERSION}"
 BGUTIL_POT_ZIP_SHA256="99fd83b98fa93b193d6a3b69dc74410d76e7a2b889868c54d16121cac9060344"
@@ -346,6 +347,8 @@ if [[ -n "${pot_asset}" ]]; then
     echo "${pot_sha256}  /tmp/bgutil-pot" | sha256sum -c -
     install -Dm0755 /tmp/bgutil-pot /usr/bin/bgutil-pot
     rm -f /tmp/bgutil-pot
+    # OpenSSL 3's sonames, from the compat package: see the note above.
+    dnf5 install -y openssl3-libs
     # A binary that cannot run is worse than none: it would make every resolve
     # report the provider as present-but-broken.
     /usr/bin/bgutil-pot --version
