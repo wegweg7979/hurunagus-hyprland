@@ -187,7 +187,7 @@ phase_base() {
     enable_unit tuned-ppd.service
     enable_unit firewalld.service
     enable_unit thermald.service
-    enable_unit intel-lpmd.service
+    enable_unit intel_lpmd.service
     enable_unit podman.socket
     enable_unit virtqemud.socket
     enable_unit virtnetworkd.socket
