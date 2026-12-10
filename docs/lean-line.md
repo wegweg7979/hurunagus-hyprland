@@ -34,6 +34,21 @@ Measured 2026-12-10 in throwaway `quay.io/fedora/fedora-bootc:45` containers,
 | cachyos kernel + devel-matched | +8 | 1470 |
 
 **1,470 packages / 6.47 GB**, against the flagship's 2,253 / 8.73 GB.
+
+That was the estimate. The image that now exists was **built** (`Containerfile.lean`,
+`--build-arg SB_SIGNING=off`) and measures, from inside itself:
+
+| | flagship (base-main) | lean (built) |
+|---|---|---|
+| packages | 2,253 | **1,447** |
+| rpm sizes | 8.73 GB | **5.79 GB** |
+| image on disk | 13.6 GB | **7.46 GB** |
+| kernel | cachyos | cachyos `7.3.8-1.cachyos1`, stock Fedora kernel removed |
+| initramfs | — | 122 MB in `/usr/lib/modules/7.3.8-1.cachyos1.fc45.x86_64/` |
+| `bootc container lint` | — | 12 passed, 1 skipped, 2 warnings |
+
+The gap between the 1,470 estimate and the 1,447 build is `install_weak_deps=False`
+plus the removals below — the estimate was measured with weak deps on.
 Two jumps dominate and neither is removable by list-editing:
 
 - **Hyprland +260.** It is not in Fedora's repos, and its X11/xcb/mesa closure
@@ -103,12 +118,29 @@ with weak deps off, iwlwifi does not come from the base at all.
 
 ## Two facts worth keeping
 
-**Weak deps cost 705 MB.** On the measured build, `awscli2` 148 + `python3-botocore`
-121 + `fluid-soundfont-lite-patches` 186 + `nvidia-gpu-firmware` 101 +
-`atheros-firmware` 49 + `nodejs22-docs` 50 + `tailscale` 50 all arrived as
-Recommends. The image installs with `--setopt=install_weak_deps=False` and names
-the wanted ones instead (`iw`, `iwlwifi-mvm-firmware`, `realtek-firmware`,
-`brcmfmac-firmware`, `glibc-langpack-en`).
+**Weak deps cost 705 MB — but only some of it is weak deps.** That number came
+from a measurement run with `install_weak_deps` on; the build showed the causes
+are mixed, and each needs a different instrument:
+
+- `awscli2` (+`python3-boto3`/`-botocore` behind it) was a **Recommends of
+  `hyprglaze`** — verified: `dnf5 repoquery --whatrecommends awscli2` → `hyprglaze`.
+  `install_weak_deps=False` handles that one; the spec line is still wrong.
+- `python3-boto3` + `python3-s3transfer` + `python3-botocore` (124 MB) are in the
+  **bare Fedora bootc base** — cloud tooling, not a weak dep. No flag removes
+  them; the build does, with `rpm -e` (dnf5's solver drags gtk4/flea/kde-connect
+  in, rpm refuses on a real Requires).
+- `fluid-soundfont-lite-patches` (186 MB) **stays**: `gstreamer1-plugins-bad`
+  needs `libWildMidi.so.2` → `wildmidi-libs` → `timidity++-patches`, which only
+  the soundfont provides. `rpm -q --whatrequires wildmidi-libs` says "nothing"
+  because that edge is a soname dependency, not a package name — check with
+  `rpm -e --test`, never with `--whatrequires` alone.
+- `nvidia-gpu-firmware` + `atheros-firmware` are base packages, removed
+  explicitly (nothing in the fleet has that hardware).
+
+Lint warnings left on purpose: `nonempty-run-tmp` (`/run/lock/kdump`,
+`/run/lock/lockdev`, `/run/sddm` — empty dirs packages create in `%post`, rebuilt
+at boot on tmpfs) and `var-tmpfiles` (30-odd `/var/lib/*` dirs Fedora packages
+create without tmpfiles entries). Neither is content; both are cosmetic.
 
 **`hyprglaze.spec` Recommends `awscli2`.** Verified:
 `dnf5 repoquery --whatrecommends awscli2` → `hyprglaze`. One line in a COPR spec
