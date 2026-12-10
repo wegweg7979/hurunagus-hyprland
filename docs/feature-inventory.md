@@ -29,11 +29,13 @@ never-use, and each CUT verdict is reversible by one line in a package list.
 
 - Wi-Fi is **mixed** across the fleet, measured per box: studiobox2 = Intel AX210
   (`iwlwifi`), mini = Intel CNVi **AX101NGW** `[8086:54f0]` on `wlp0s20f3` (.42,
-  `iwlwifi`, in use) **plus** a TP-Link Archer T3U USB dongle, Realtek RTL8812BU
-  `rtw88_8822bu` on `wlp0s20f0u1` (.81, the address fleetmsg pins), MacBook Pro =
-  Broadcom (`brcmfmac`), lounge-box = wired only. No box has an
-  Atheros/Qualcomm-Atheros radio, which is the only reason `atheros-firmware`
-  (49 MB) can go — and it is one line to put back for a USB dongle.
+  kernel: "Detected Intel(R) Wi-Fi 6 AX101", RF HR1 B3, firmware
+  `so-a0-hr-b0-89.ucode`, associated to the AP and passing traffic) **plus** a
+  TP-Link Archer T3U USB dongle, Realtek RTL8812BU `rtw88_8822bu` on
+  `wlp0s20f0u1` (.81, the address fleetmsg pins). Both radios sit on the same AP
+  and channel, which is the likely cause of the mDNS ambiguity that pin works
+  around. No MediaTek/Atheros hardware exists in any box (no `14c3:` PCI ID, no
+  `0e8d:` USB ID). MacBook Pro = Broadcom (`brcmfmac`), lounge-box = wired only.
 - No fingerprint reader, no camera, no scanner, no WWAN modem on this box →
   `fprintd`, `ModemManager` have no hardware.
 - No printer is configured (`lpstat`: "No destinations added") → the CUPS stack runs
