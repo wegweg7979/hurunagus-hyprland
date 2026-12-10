@@ -313,3 +313,36 @@ and it is the price of the desktop working rather than merely booting.
 
 Follow-up worth doing: turn this into a build-time gate with a committed
 `intentional-absent.txt`, so the next such gap fails the build instead of a box.
+
+## The ublue "battery" that actually mattered: /etc/containers/policy.json
+
+Rebasing the first box to `:lean` left it **unable to pull any image again**:
+
+```
+error: Preparing import: Fetching manifest: containers-policy.json specifies a
+default of `insecureAcceptAnything`; refusing usage
+```
+
+The ublue base ships `/etc/containers/policy.json` (default `reject`, per-registry
+rules, an empty-prefix `docker` entry that accepts the rest). The bare
+`fedora-bootc` base does not, and ostree's `/etc` merge **deletes** a file the new
+deployment lacks — so the rebase removed it and rpm-ostree then refused to import
+anything, including its own next update. A one-way lock: no pulling, no fix by
+pulling.
+
+It is now payload: `system_files/etc/containers/policy.json`, identical to the one
+that has been working on the flagship (verified byte-for-byte, 2751 bytes, valid
+JSON, default `reject`). Recovered on the already-affected box from the retained
+old deployment:
+
+```
+sudo install -Dm644 "$(ls /ostree/deploy/*/deploy/*/usr/etc/containers/policy.json | head -1)" \
+  /etc/containers/policy.json
+```
+
+Worth noting while looking at that file: `ghcr.io/wegweg7979` is **not** listed, so
+our own images fall through to the empty-prefix `insecureAcceptAnything` entry.
+The signature is produced and the tag is signed, but nothing enforces it on pull.
+If that should be real, the fix is a `sigstoreSigned` rule for our registry plus
+the public key at `/etc/pki/containers/` — deliberately not done here, because a
+wrong rule locks every box out of updates.
