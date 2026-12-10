@@ -1,0 +1,31 @@
+# Flatpaks this image suggests. hurureplay's Flatpaks tab reads this file;
+# nothing is installed unless someone ticks it. Installs are --user.
+# Format: one flatpak id per line, optional '  # summary' after it.
+org.audacityteam.Audacity
+com.bitwig.BitwigStudio
+org.blender.Blender
+org.chromium.Chromium
+de.leopoldluley.Clapgrep
+org.fedoraproject.MediaWriter
+org.gimp.GIMP
+org.kde.kdenlive
+com.obsproject.Studio
+org.videolan.VLC
+com.github.wwmm.easyeffects
+org.kde.kate
+org.kde.okular
+org.mixxx.Mixxx
+net.supertuxkart.SuperTuxKart
+org.kde.kpat
+org.gnome.Chess
+org.gnome.Maps
+org.nongnu.lingot
+org.inkscape.Inkscape
+org.virt_manager.virt-manager
+org.virt_manager.virt_manager.Extension.Qemu
+io.missioncenter.MissionCenter
+io.github.kolunmi.Bazaar
+com.mattjakeman.ExtensionManager
+com.github.tchx84.Flatseal
+io.github.shiftey.Desktop
+ai.opencode.opencode
