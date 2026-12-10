@@ -89,6 +89,23 @@ phase_base() {
     dnf5 remove -y atheros-firmware nvidia-gpu-firmware || true
     echo "::endgroup::"
 
+    # Orphans the first real build proved are reachable by neither the base's
+    # dependency graph nor ours. dnf5 remove cannot be used here: its solver
+    # drags unrelated consumers (gtk4, flea, kde-connect) into the transaction,
+    # so rpm is asked instead -- rpm refuses on a real Requires and does nothing
+    # otherwise. Verified with rpm -e --test before this line existed:
+    #   python3-boto3 + python3-s3transfer + python3-botocore  124 MB
+    #       boto3 is BASE cloud tooling (not a weak dep); nothing requires the
+    #       trio, they only require each other.
+    #   wildmidi-libs + fluid-soundfont-lite-patches + -common 186 MB
+    #       nothing requires wildmidi-libs; it in turn wants timidity++-patches,
+    #       which only the 186 MB soundfont package provides.
+    echo "::group:: Removing orphaned cloud/MIDI packages (310 MB)"
+    rpm -e --noscripts --nodeps=false \
+        python3-boto3 python3-s3transfer python3-botocore \
+        wildmidi-libs fluid-soundfont-lite-patches fluid-soundfont-common || true
+    echo "::endgroup::"
+
     # ---------------------------------------------------------------------
     # yt-dlp PO token provider. Same pinned release, hash and placement rules
     # as the flagship's build.sh (which documents why openssl3-libs is
@@ -194,7 +211,10 @@ phase_base() {
     echo "::endgroup::"
 
     echo "::group:: Cleaning up"
+    # bootc container lint flags files left in /var that tmpfiles.d does not own:
+    # the dnf repodata cache, the ldconfig aux cache and the swcatalog cache.
     rm -rf /run/dnf /run/selinux-policy /run/tuned /var/lib/dnf /var/lib/rpm-state \
+           /var/cache/ldconfig/aux-cache /var/cache/swcatalog \
            /var/log/dnf.log /var/log/dnf.librepo.log /var/log/dnf.rpm.log /var/log/hawkey.log
     echo "::endgroup::"
 }
