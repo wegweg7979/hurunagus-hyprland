@@ -254,3 +254,33 @@ Left as decisions, not assumptions:
   config dir `~/.config/hermes-desktop` has not been written since 2026-11-02,
   while the in-use app writes `~/.config/Hermes` continuously. It is a fallback,
   not the daily driver, and `build.sh` re-adds it by URL in one line if wanted.
+
+## The VM smoke test (how this line gets verified)
+
+`bootc-image-builder` needs root and will not pull images, so the sequence is:
+`podman save <tag> | SUDO_ASKPASS="$__hermes_sudo_dir/a" sudo "${__hermes_sudo_o[@]}" podman load`, then `build <tag> --type qcow2 --rootfs
+btrfs --config <smoke.toml>`. Two gotchas cost a cycle each: `--local` is gone
+in current BIB (default), and the image has **no configured default rootfs**
+(`/usr/lib/bootc/install/` is empty even in the bare Fedora base), so `--rootfs`
+is mandatory.
+
+The smoke config must create a user: a BIB-built disk has no accounts and
+`root` with an empty password is refused by PAM. Groups must exist — Fedora's
+bootc base has only `wheel`, no `users`. `customizations.kernel.append` is a
+**string**, not a list.
+
+Booting it: `-drive snapshot=on` keeps the qcow2 pristine, `-nographic` puts the
+serial console on stdio (log in and run commands), and
+`-monitor unix:<path>` drives the graphical side — `screendump` for evidence and
+`sendkey` to type at the greeter (`sendkey shift-meta_l-b` = SUPER+SHIFT+B).
+OMarchy's bindings: SUPER+RETURN terminal, SUPER+SHIFT+B browser.
+
+What the test proved, and what it caught (all fixed): `tuned-ppd` died on
+`avc: denied { write } ... tcontext=var_log_t` because `/var/log/tuned` is
+created at boot as `var_log_t` (on the flagship it is `tuned_log_t`), so the
+power-profile widget had no provider — replaced with `power-profiles-daemon`,
+which serves the same D-Bus API natively. `firewalld`, `avahi`, `lm_sensors`,
+`thermald` and `intel-lpmd` were missing and are now named. `intel-lpmd` is a
+package with a hyphen and a unit with an underscore. And `lean/build.sh` now runs
+`set -euo pipefail`: without `-e` a package name that does not resolve is
+ignored silently, which is how the wrong `intel_lpmd` spelling shipped.
