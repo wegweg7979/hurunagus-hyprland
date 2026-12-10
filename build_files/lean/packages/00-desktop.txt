@@ -9,10 +9,15 @@ polkit
 gnome-keyring
 gnome-keyring-pam
 
-# graphics + audio
+# graphics + audio. Hardware decode = libva + the iHD driver + the negativo17
+# ffmpeg that mpv/browsers link against; mesa-dri/vulkan cover GL and Vulkan.
+# libva-utils is vainfo (0.4 MB) -- the only way to prove VA-API after a boot.
 mesa-dri-drivers
 mesa-vulkan-drivers
+vulkan-loader
+libva
 libva-intel-media-driver
+libva-utils
 pipewire
 pipewire-pulseaudio
 wireplumber
