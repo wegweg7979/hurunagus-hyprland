@@ -51,7 +51,7 @@ and no `flatpak-system-install.service` — flatpaks are the user's choice, the
 image only ships `flatpak`. The one removal that needs a block is firmware for hardware no hurunagus box has
 (`atheros-firmware`, `nvidia-gpu-firmware`): they arrive with `linux-firmware` in
 the base, so no manifest can decline them. The radios that *are* in the fleet are
-named explicitly instead — `iwlwifi-mvm-firmware` (studiobox2, mini), `realtek-firmware`
+named explicitly instead — `iwlwifi-mvm-firmware` (studiobox2 AX210, mini's AX101NGW), `realtek-firmware`
 (mini's RTL8812BU dongle), `brcmfmac-firmware` (MacBook Pro's Broadcom) — because
 with weak deps off, iwlwifi does not come from the base at all.
 
@@ -98,8 +98,8 @@ portals make it second-class) and `omacontrol` (Hyprland IPC +
   emoji font and `omedora-nerd-fonts`. If any UI asks for Noto, add
   `google-noto-sans-fonts`.
 - **`atheros-firmware` removal** — every box was checked by hand: AX210
-  (studiobox2), Intel CNVi + Realtek RTL8812BU (mini), Broadcom (MacBook Pro),
-  wired only (lounge-box). No Atheros radio anywhere, so the removal stands; a
+  (studiobox2), Intel AX101NGW + Realtek RTL8812BU (mini, both interfaces live),
+  Broadcom (MacBook Pro), wired only (lounge-box). No Atheros radio anywhere, so the removal stands; a
   USB dongle of that make means deleting one line.
 - **The kernel phases** are shared with the flagship (`bash /ctx/build.sh
   kernel|sign`); the first lean build is what proves the reuse.
