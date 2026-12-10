@@ -203,3 +203,22 @@ Left as decisions, not assumptions:
    image, so building in a container costs zero packages.
 4. `herdr` 20.9 + `lazygit` 20.7 MB — both have `~/.config` state, three history
    hits total.
+
+## Decisions taken (2026-12-10)
+
+- **`starship`: out.** The prompt is not wanted; `~/.config/starship.toml` stays
+  on existing boxes and simply stops being read.
+- **`herdr`, `lazygit`: out.** Neither is used; neither is in the manifest.
+- **No `-devel` block.** Apps are built in containers (`distrobox` and `podman`
+  are in the image), so `qt6-*-devel`, `vulkan-headers` and `libstdc++-devel`
+  (11 pkgs / 147 MB) are not carried. This also means `kernel-cachyos-devel-matched`
+  is kept *only* for the MacBook's `akmod-wl`, never for on-box app builds.
+- **`hermes-desktop` (528 MB): not in the lean line.** Measured reasoning: the
+  GUI in use is built per-user from `~/.hermes/hermes-agent` — the running
+  process is `~/.hermes/.../linux-unpacked/Hermes` (release dir built 2026-12-08),
+  launched by `~/.local/share/applications/com.nousresearch.hermes.desktop`
+  (`Exec=/var/home/dan/.local/bin/hermes desktop --skip-build`). The image's copy
+  is `/opt/Hermes One` with its own `/usr/share/applications` entry, and its
+  config dir `~/.config/hermes-desktop` has not been written since 2026-11-02,
+  while the in-use app writes `~/.config/Hermes` continuously. It is a fallback,
+  not the daily driver, and `build.sh` re-adds it by URL in one line if wanted.

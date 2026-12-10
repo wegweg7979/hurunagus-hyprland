@@ -49,7 +49,6 @@ libnotify
 upower
 btop
 fastfetch
-starship
 google-noto-color-emoji-fonts
 
 # network + wireless. Both radios are named because with weak deps off the base
