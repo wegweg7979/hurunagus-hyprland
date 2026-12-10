@@ -89,21 +89,23 @@ phase_base() {
     dnf5 remove -y atheros-firmware nvidia-gpu-firmware || true
     echo "::endgroup::"
 
-    # Orphans the first real build proved are reachable by neither the base's
-    # dependency graph nor ours. dnf5 remove cannot be used here: its solver
-    # drags unrelated consumers (gtk4, flea, kde-connect) into the transaction,
-    # so rpm is asked instead -- rpm refuses on a real Requires and does nothing
-    # otherwise. Verified with rpm -e --test before this line existed:
-    #   python3-boto3 + python3-s3transfer + python3-botocore  124 MB
-    #       boto3 is BASE cloud tooling (not a weak dep); nothing requires the
-    #       trio, they only require each other.
-    #   wildmidi-libs + fluid-soundfont-lite-patches + -common 186 MB
-    #       nothing requires wildmidi-libs; it in turn wants timidity++-patches,
-    #       which only the 186 MB soundfont package provides.
-    echo "::group:: Removing orphaned cloud/MIDI packages (310 MB)"
-    rpm -e --noscripts --nodeps=false \
-        python3-boto3 python3-s3transfer python3-botocore \
-        wildmidi-libs fluid-soundfont-lite-patches fluid-soundfont-common || true
+    # Orphans the first real build proved are reachable by nothing. dnf5 remove
+    # cannot express this: its solver drags unrelated consumers (gtk4, flea,
+    # kde-connect) into the transaction, so rpm is asked instead -- it refuses on
+    # a real Requires, which is the check wanted. No --nodeps (that would defeat
+    # the point) and no "--nodeps=false" (invalid spelling: rpm exits with an
+    # error that a trailing `|| true` would swallow silently -- that is exactly
+    # how the first attempt removed nothing).
+    #   python3-boto3 + python3-s3transfer + python3-botocore   124 MB
+    #       boto3 is BASE Fedora cloud tooling, not a weak dep; the trio only
+    #       requires itself, so `rpm -e --test` is silent on all three together.
+    # NOT removed, and this is the trap the same audit caught:
+    #   fluid-soundfont-lite-patches 186 MB <- wildmidi-libs <- libWildMidi.so.2,
+    #   which gstreamer1-plugins-bad requires. `rpm -q --whatrequires wildmidi-libs`
+    #   answers "nothing" because that edge is a soname dependency, not a package
+    #   name. Cutting it would take gstreamer1-plugins-bad with it.
+    echo "::group:: Removing orphaned cloud packages (124 MB)"
+    rpm -e --noscripts python3-boto3 python3-s3transfer python3-botocore
     echo "::endgroup::"
 
     # ---------------------------------------------------------------------
@@ -228,8 +230,18 @@ case "${PHASE}" in
         # verbatim (one implementation, two images).
         exec bash /ctx/build.sh "${PHASE}"
         ;;
+    clean)
+        # Runs LAST, after the kernel phase has used dnf again. /run/dnf and the
+        # /var caches are recreated by every transaction, so cleaning them in
+        # phase_base is not enough -- that is what the first build's
+        # nonempty-run-tmp lint warning was reporting.
+        rm -rf /run/dnf /run/gluster \
+               /var/lib/dnf /var/cache/ldconfig/aux-cache /var/cache/swcatalog \
+               /var/cache/libX11 /var/cache/libvirt \
+               /var/log/dnf.log /var/log/dnf.librepo.log /var/log/dnf.rpm.log /var/log/hawkey.log
+        ;;
     *)
-        echo "lean/build.sh: unknown phase '${PHASE}' (expected base|kernel|sign)" >&2
+        echo "lean/build.sh: unknown phase '${PHASE}' (expected base|kernel|sign|clean)" >&2
         exit 1
         ;;
 esac

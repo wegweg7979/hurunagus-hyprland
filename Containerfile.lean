@@ -59,6 +59,11 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     SB_SIGNING_KEY_FILE=/run/secrets/sb_signing_key \
     /ctx/lean/build.sh sign
 
+# Cleaning up what every dnf transaction recreated. Must be the last phase: the
+# kernel phase runs dnf again after phase_base's own cleanup.
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    /ctx/lean/build.sh clean
+
 # Branding. ID/ID_LIKE stay fedora so omarchy-distro and every distro-conditional
 # in the payload keep taking the Fedora branch.
 RUN sed -i \
