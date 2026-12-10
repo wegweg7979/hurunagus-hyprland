@@ -42,6 +42,47 @@ Two jumps dominate and neither is removable by list-editing:
   Music half), `webkitgtk6.0` 93 MB (iCloud suite), Rust/gpui (flea) and Go
   (hcal).
 
+## Two generations of VA-API, not one
+
+The fleet spans Intel Gen7.5 — Haswell: lounge-box's i5-4690K (HD 4600) and the
+MacBook Pro 11,1's i5-4278U (HD 5100) — and Gen8+, Iris Xe on studiobox2 and
+Alder Lake-N UHD on mini. Neither VA driver serves the
+other's generation, and on an immutable image the missing one cannot be added
+later:
+
+- `libva-intel-media-driver` — **iHD**, Gen8+. This is the only one the flagship
+  currently ships on this box.
+- `intel-vaapi-driver` — **i965**, Gen4.5–9.5. Verified on lounge-box today:
+  `rpm -qf /usr/lib64/dri/i965_drv_video.so` → `intel-vaapi-driver-2.4.5`, and
+  `vainfo` prints "Intel i965 driver for Intel(R) Haswell Desktop - 2.4.5". Note
+  the Fedora package is `intel-vaapi-driver`, *not* the retired name
+  `libva-intel-driver`.
+
+What Haswell can actually decode, from that same `vainfo` (11 VLD entrypoints):
+H.264 ConstrainedBaseline/Main/High/Multiview/Stereo, MPEG2, VC1, JPEG. **No VP9,
+no AV1, no HEVC** — so YouTube on those boxes is software-decoded regardless of
+the image (h264ify or an H.264 format selection is the only workaround).
+
+## The MacBook Pro 11,1 (macbook, 192.168.0.20)
+
+Measured on the box: i5-4278U = Haswell-ULT, HD 5100 `[8086:0a2e]`, BCM4360
+`[14e4:43a0]`, Apple Bluetooth `05ac:8289`, Codec "Intel Haswell HDMI", trackpad
+`bcm5974`, `applesmc`, `hid_apple`, backlight `acpi_video0`. On the current image
+it decodes via i965 ("Intel i965 driver for Intel(R) Haswell - 2.4.5").
+
+Two things about it that the image must not break:
+
+- **Its Wi-Fi is `wl`, not `brcmfmac`.** `lsmod` shows `wl`, module at
+  `/lib/modules/$(uname -r)/extra/wl/wl.ko.xz`, and `rpm-ostree status` shows
+  `LayeredPackages: akmod-wl` + `LocalPackages: rpmfusion-nonfree-release-45`.
+  That is the standing exception to "no layered rpms", and it is why
+  `kernel-cachyos-devel-matched` exists in the image: the akmod compiles against
+  the running kernel. Dropping `-devel-matched` to save 89 MB would leave this
+  box without Wi-Fi on the next kernel bump.
+- **Its camera does not work today** — no `/dev/video*`, no `facetimehd` or `uvc`
+  module, and `facetimehd` is out-of-tree. Not a regression to protect.
+  Its Broadcom Bluetooth is fine (`btusb` + `linux-firmware`).
+
 ## What is deliberately absent
 
 No firefox, no chromium, no tailscale, no voxtype, no awscli, no dotnet, no
@@ -99,7 +140,7 @@ portals make it second-class) and `omacontrol` (Hyprland IPC +
   `google-noto-sans-fonts`.
 - **`atheros-firmware` removal** — every box was checked by hand: AX210
   (studiobox2), Intel AX101NGW + Realtek RTL8812BU (mini, both interfaces live),
-  Broadcom (MacBook Pro), wired only (lounge-box). No Atheros radio anywhere, so the removal stands; a
+  BCM4360 (MacBook Pro 11,1), wired only (lounge-box). No Atheros radio anywhere, so the removal stands; a
   USB dongle of that make means deleting one line.
 - **The kernel phases** are shared with the flagship (`bash /ctx/build.sh
   kernel|sign`); the first lean build is what proves the reuse.

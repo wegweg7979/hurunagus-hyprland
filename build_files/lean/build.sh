@@ -80,8 +80,11 @@ phase_base() {
     #                       (studiobox2 AX210 · mini CNVi + Realtek RTL8812BU ·
     #                       lounge-box wired only · MacBook Pro Broadcom)
     #   nvidia-gpu-firmware no box has an NVIDIA GPU
-    # NOT removed, because a box needs them: brcmfmac (MacBook), realtek (mini's
-    # dongle), iwlwifi (studiobox2 + mini), cirrus-audio (MacBook codec).
+    # NOT removed, because a box needs them: iwlwifi-firmware (studiobox2, mini),
+    # realtek-firmware (mini's dongle), cirrus-audio-firmware (MacBook codec).
+    # brcmfmac-firmware also stays: the MacBook's BCM4360 runs the out-of-tree
+    # `wl` driver (akmod-wl layered on that host), not brcmfmac, but trimming
+    # firmware that costs nothing to keep is a risk with no payoff.
     echo "::group:: Removing firmware for hardware the fleet does not have"
     dnf5 remove -y atheros-firmware nvidia-gpu-firmware || true
     echo "::endgroup::"

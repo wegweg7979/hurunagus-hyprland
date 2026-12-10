@@ -35,7 +35,10 @@ never-use, and each CUT verdict is reversible by one line in a package list.
   `wlp0s20f0u1` (.81, the address fleetmsg pins). Both radios sit on the same AP
   and channel, which is the likely cause of the mDNS ambiguity that pin works
   around. No MediaTek/Atheros hardware exists in any box (no `14c3:` PCI ID, no
-  `0e8d:` USB ID). MacBook Pro = Broadcom (`brcmfmac`), lounge-box = wired only.
+  `0e8d:` USB ID). MacBook Pro 11,1 = Broadcom **BCM4360** which needs the
+  out-of-tree `wl` driver, layered on that host as `akmod-wl` from
+  rpmfusion-nonfree — the standing exception to "no layered rpms", and the reason
+  `kernel-cachyos-devel-matched` must stay in the image. lounge-box = wired only.
 - No fingerprint reader, no camera, no scanner, no WWAN modem on this box →
   `fprintd`, `ModemManager` have no hardware.
 - No printer is configured (`lpstat`: "No destinations added") → the CUPS stack runs

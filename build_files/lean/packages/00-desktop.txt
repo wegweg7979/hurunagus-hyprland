@@ -9,15 +9,25 @@ polkit
 gnome-keyring
 gnome-keyring-pam
 
-# graphics + audio. Hardware decode = libva + the iHD driver + the negativo17
-# ffmpeg that mpv/browsers link against; mesa-dri/vulkan cover GL and Vulkan.
-# libva-utils is vainfo (0.4 MB) -- the only way to prove VA-API after a boot.
+# graphics + audio. Hardware decode needs BOTH Intel VA drivers, because the
+# fleet spans two generations and neither driver serves the other's:
+#   libva-intel-media-driver (iHD)  Gen8+  -- Iris Xe (studiobox2), UHD (mini)
+#   intel-vaapi-driver (i965)       Gen4.5-9.5 -- Haswell (lounge-box + one more)
+# Verified on lounge-box: i965_drv_video.so comes from intel-vaapi-driver, and
+# vainfo reports "Intel i965 driver for Intel(R) Haswell Desktop - 2.4.5".
+# Haswell decodes H.264 / MPEG2 / VC1 / JPEG in hardware; VP9 and AV1 are
+# software there no matter what the image ships.
+# mesa-dri/vulkan cover GL; vulkan-loader is what native Vulkan apps link
+# against; libva-utils is vainfo (0.4 MB) -- the only way to prove VA-API after
+# a boot; igt-gpu-tools is intel_gpu_top, which he actually uses.
 mesa-dri-drivers
 mesa-vulkan-drivers
 vulkan-loader
 libva
 libva-intel-media-driver
+intel-vaapi-driver
 libva-utils
+igt-gpu-tools
 pipewire
 pipewire-pulseaudio
 wireplumber
@@ -41,18 +51,21 @@ btop
 fastfetch
 google-noto-color-emoji-fonts
 
-# network + wireless. The fleet is mixed, so name each radio's firmware
-# explicitly (with weak deps off, iwlwifi is NOT in the base):
-#   iwlwifi-mvm-firmware  studiobox2 AX210, mini's CNVi (AX201-class)
+# network + wireless. Both radios are named because with weak deps off the base
+# carries neither:
+#   iwlwifi-mvm-firmware  studiobox2 AX210, mini's AX101 NGWi CNVi
 #   realtek-firmware      mini's TP-Link Archer T3U (RTL8812BU, rtw88_8822bu)
-#   brcmfmac-firmware     the MacBook Pro's Broadcom (in the base, named here so
-#                         a base change cannot silently drop its Wi-Fi)
-# Also in the base and left alone: mt7xxx, nxpwireless, tiwilink, qcom-wwan.
+# The MacBook Pro 11,1's BCM4360 is NOT brcmfmac -- it runs the out-of-tree `wl`
+# driver, layered on that one host as akmod-wl from rpmfusion-nonfree (the
+# standing exception to "no layered rpms"). That layer builds against
+# kernel-cachyos-devel-matched, which is why that package is in 30-host.txt and
+# must not be dropped. brcmfmac-firmware stays in the base untouched (harmless,
+# and cutting more firmware than necessary buys nothing); the Mac's Broadcom
+# Bluetooth (05ac:8289) is covered by linux-firmware itself.
 NetworkManager
 iw
 iwlwifi-mvm-firmware
 realtek-firmware
-brcmfmac-firmware
 bluez
 
 # locale (the base is C-only; the image removes glibc-all-langpacks)
