@@ -122,7 +122,10 @@ build $target_image=image_name $tag=default_tag:
     LABELS+=("--label" "org.opencontainers.image.vendor={{ repo_organization }}")
 
     # This actually builds the image!
-    PODMAN_BUILD_ARGS=("${BUILD_ARGS[@]}" "${LABELS[@]}" --pull=newer --tag "${target_image}:${tag}" --file Containerfile)
+    # CONTAINERFILE lets a second line (the lean image) reuse this recipe
+    # unchanged; unset means the flagship Containerfile, so CI's default path is
+    # untouched.
+    PODMAN_BUILD_ARGS=("${BUILD_ARGS[@]}" "${LABELS[@]}" --pull=newer --tag "${target_image}:${tag}" --file "${CONTAINERFILE:-Containerfile}")
     # Cache-busting inputs from CI (see "CACHE-BUSTING INPUTS" in the
     # Containerfile). Space-separated, e.g.
     #   EXTRA_BUILD_ARGS='--build-arg OMEDORA_BUST=12345'
