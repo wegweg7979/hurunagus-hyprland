@@ -1,0 +1,55 @@
+#!/bin/bash
+# 20-gtk-dark — keep GTK3 dark on Fedora after every theme switch.
+#
+# omedora 0.3.0~beta.1 (git1f146ab) still sets dconf gtk-theme=Adwaita-dark on a
+# dark theme (bin/omarchy-theme-set-gnome:33). GTK 3.24 cannot resolve that name:
+# it appends its own -dark and looks for "Adwaita-dark-dark", misses, and falls
+# back to LIGHT Adwaita. libadwaita apps stay dark anyway because they follow
+# color-scheme, which is why the symptom is "only some windows" -- and Brave and
+# every GTK3 app read that same dconf key for their UI, so the browser draws
+# white on a dark desktop.
+#
+# adw-gtk3-dark is a real theme name (adw-gtk3-theme is in the image) and is what
+# a themed box renders with. Where it is absent, Adwaita + the prefer-dark flag is
+# the other combination that renders dark.
+#
+# Hooks run after omarchy-theme-set-gnome inside omarchy-theme-set, so this
+# re-asserts the working values on every switch and also repairs a box that was
+# themed before the package existed.
+set -u
+
+MODE="$(omarchy-theme-color --file "${HOME}/.config/omarchy/current/theme/colors.toml" mode 2>/dev/null || echo dark)"
+
+if [[ $MODE == dark ]]; then
+  if [[ -d /usr/share/themes/adw-gtk3-dark ]]; then
+    want="adw-gtk3-dark"
+  else
+    want="Adwaita"
+  fi
+  prefer=1
+else
+  want="Adwaita"
+  prefer=0
+fi
+
+current="$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null | tr -d "'")"
+if [[ $current != "$want" ]]; then
+  gsettings set org.gnome.desktop.interface gtk-theme "$want"
+fi
+
+# dconf gtk-theme overrides the ini's gtk-theme-name, but the prefer-dark flag has
+# no dconf key at all on GTK3, so the ini is its only route. Rewrite that one key
+# and leave font/theme choices alone.
+for v in 3.0 4.0; do
+  ini="${HOME}/.config/gtk-${v}/settings.ini"
+  mkdir -p "$(dirname "$ini")"
+  [[ -f $ini ]] || touch "$ini"
+  if ! grep -q '^\[Settings\]' "$ini"; then
+    printf '%s\n' '[Settings]' >> "$ini"
+  fi
+  if grep -q '^gtk-application-prefer-dark-theme=' "$ini"; then
+    sed -i "s/^gtk-application-prefer-dark-theme=.*/gtk-application-prefer-dark-theme=${prefer}/" "$ini"
+  else
+    printf '%s\n' "gtk-application-prefer-dark-theme=${prefer}" >> "$ini"
+  fi
+done

@@ -16,8 +16,10 @@ one is the machine's account of the same thing, and it cannot be optimistic.
   and made video software-decode there.
 - **AirPlay / HomePod sinks** are back: `pipewire-config-raop` enables the RAOP
   discovery module, so they show up as outputs like they did before.
-- **Dark GTK apps** are back: `adw-gtk3-theme` is what `gtk-theme=adw-gtk3-dark`
-  refers to, and Brave/GTK3 apps draw light without it.
+- **Dark GTK apps** are back, and stay back: `adw-gtk3-theme` is what
+  `gtk-theme=adw-gtk3-dark` refers to, and a `theme-set` hook re-asserts it after
+  every switch. Without the package, and with omedora's `gtk-theme=Adwaita-dark`
+  (a name GTK 3.24 cannot resolve), Brave and GTK3 apps draw light.
 - **Updates cannot lock themselves out**: `/etc/containers/policy.json` now ships
   in the image. Without it, a rebase to an image that lacks it leaves rpm-ostree
   refusing to import anything, including its own next update.
