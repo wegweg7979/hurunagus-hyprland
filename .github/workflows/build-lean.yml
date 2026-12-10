@@ -121,7 +121,11 @@ jobs:
           set -euo pipefail
           digest=""
           for tag in lean "${IMMUTABLE_TAG}"; do
-            sudo podman push --digestfile=/tmp/digestfile "${IMAGE_NAME}:${tag}" \
+            # -E is load-bearing: the registry login the step above performed
+            # lives in the runner user's environment (REGISTRY_AUTH_FILE /
+            # XDG_RUNTIME_DIR), and a plain sudo drops it, which pushes
+            # anonymously and fails with 403 on the bearer token.
+            sudo -E podman push --digestfile=/tmp/digestfile "${IMAGE_NAME}:${tag}" \
               "${IMAGE_REGISTRY}/${IMAGE_NAME}:${tag}"
             digest=$(< /tmp/digestfile)
           done
