@@ -1,0 +1,46 @@
+# Hyprland / wayland session
+hyprland-no-session
+quickshell
+uwsm
+sddm
+sddm-wayland-generic
+xorg-x11-server-Xwayland
+polkit
+gnome-keyring
+gnome-keyring-pam
+
+# graphics + audio
+mesa-dri-drivers
+mesa-vulkan-drivers
+libva-intel-media-driver
+pipewire
+pipewire-pulseaudio
+wireplumber
+
+# the tools the session and the omarchy commands call directly
+foot
+fzf
+gum
+jq
+neovim
+ripgrep
+fd-find
+playerctl
+brightnessctl
+wl-clipboard
+grim
+slurp
+libnotify
+upower
+btop
+fastfetch
+google-noto-color-emoji-fonts
+
+# network + wireless (Intel-only fleet; atheros is removed in build.sh)
+NetworkManager
+iw
+iwlwifi-mvm-firmware
+bluez
+
+# locale (the base is C-only; the image removes glibc-all-langpacks)
+glibc-langpack-en

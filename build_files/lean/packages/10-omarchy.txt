@@ -1,0 +1,21 @@
+# The Omarchy runtime, from wegweg7979/omedora-4.
+#
+# omedora is not optional: Hyprland is not in Fedora's repos, and the
+# quickshell shell + the hurunagus payload's bar plugins run inside omedora's
+# /usr/share/omarchy tree. Its own Requires pull foot/fzf/gum/jq/mise/python3/
+# quickshell/uwsm, so those names do not appear in 00-desktop.txt twice.
+omedora
+omedora-settings
+
+# theme data. omarchy-themes-backgrounds arrives via omedora's Requires; the
+# hurunagus stills are ours. The 25 stock themes stay installed because patching
+# the Requires to drop them is a COPR change, not an image change -- see
+# docs/lean-line.md, "themes".
+omarchy-themes-hurunagus
+
+# wallpaper engine (mp4/gif/stills) and the speed-test panel's client
+owe
+omarchy-speedtest
+
+# bar, terminal and menu glyphs
+omedora-nerd-fonts

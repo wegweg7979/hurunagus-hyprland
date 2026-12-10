@@ -1,0 +1,27 @@
+# Host capabilities the box is meant to have, not desktop function.
+brave-origin
+
+# containers: the image's own recipes and the frigate quadlet use podman
+podman
+distrobox
+
+# VM host. virt-manager itself is a Flatpak (org.virt_manager.virt-manager)
+# and is NOT preinstalled -- the CLI stack is what gives a VM a LAN address.
+qemu-kvm
+libvirt-daemon-kvm
+libvirt-daemon-config-network
+libvirt-client
+virt-install
+
+# flatpak is present so a user can install what they want; NOTHING is
+# preinstalled and flatpak-system-install.service is deliberately not enabled.
+flatpak
+
+# build toolchain: the user compiles his own Qt apps on these boxes, and the
+# kernel -devel-matched (phase "kernel") needs the compiler anyway.
+gcc
+gcc-c++
+cmake
+make
+git
+nodejs22

@@ -1,0 +1,24 @@
+# The huru apps, one package each, from their own COPRs (enabled for the
+# install only, then disabled again -- nothing on the host updates from them).
+airgraph
+huruwave
+hurutube
+huru-calendar
+icloud-for-omarchy
+hyprglaze
+flea
+radio-atlas
+omacontrol
+hurureplay
+hururebase
+huru-cam
+
+# their runtime, deliberately named here instead of relying on Requires:
+#   mpv/ffmpeg come from negativo17 (Fedora has no mpv with VA-API)
+#   yt-dlp + cava are Fedora packages; cava is huruwave's spectrum source
+#   openssl3-libs is bgutil-pot's only dependency (F45 ships OpenSSL 4)
+mpv
+ffmpeg
+yt-dlp
+cava
+openssl3-libs
