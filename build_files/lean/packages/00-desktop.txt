@@ -57,6 +57,11 @@ upower
 btop
 fastfetch
 google-noto-color-emoji-fonts
+# The GTK side of the theme. omarchy-theme-set writes
+# org.gnome.desktop.interface gtk-theme = adw-gtk3-dark; without this package
+# /usr/share/themes has only Default and Emacs, the setting falls back to
+# Adwaita-dark, and Brave plus every GTK3 app draw light against a dark desktop.
+adw-gtk3-theme
 
 # Called by Hyprland's own Lua config or the omarchy shell's QML, so each of these
 # is the engine behind a feature on screen -- found by walking every command the
