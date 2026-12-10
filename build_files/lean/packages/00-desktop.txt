@@ -51,6 +51,32 @@ btop
 fastfetch
 google-noto-color-emoji-fonts
 
+# Called by Hyprland's own Lua config or the omarchy shell's QML, so each of these
+# is the engine behind a feature on screen -- found by walking every command the
+# scripts reference and asking which were missing from a booted lean box:
+#   hyprland-guiutils            hyprland-dialog/-run/-welcome (Hyprland's own
+#                                "no hyprland utils" complaint)
+#   hyprland-preview-share-picker screenshare chooser used by the portal
+#   hyprsunset                   the shell's nightlight service
+#   fcitx5, fcitx5-configtool    input method (keyboard.lua, InputMethodState.qml)
+#   just                         ujust, and the Lua monitor/binding helpers shell out to it
+#   tmux                         the tmux keybinds in applications.lua
+#   lua                          called from clipboard/games bindings
+#   wtype                        the clipboard binding's type-out fallback
+#   ImageMagick                  the shell's background plugin processes stills
+#   pulseaudio-utils             pactl, used by the shell's audio controls
+hyprland-guiutils
+hyprland-preview-share-picker
+hyprsunset
+fcitx5
+fcitx5-configtool
+just
+tmux
+lua
+wtype
+ImageMagick
+pulseaudio-utils
+
 # network + wireless. Both radios are named because with weak deps off the base
 # carries neither:
 #   iwlwifi-mvm-firmware  studiobox2 AX210, mini's AX101 NGWi CNVi
