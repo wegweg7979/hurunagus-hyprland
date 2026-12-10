@@ -17,6 +17,10 @@ virt-install
 # preinstalled and flatpak-system-install.service is deliberately not enabled.
 flatpak
 
+# cloud: rclone carries the two FUSE mounts the fleet expects (GoogleDrive,
+# iCloudDrive) -- 115 MB and a used feature, so it is named, not inferred.
+rclone
+
 # host plumbing the VM test proved is needed, not optional:
 #   power-profiles-daemon  org.freedesktop.UPower.PowerProfiles + powerprofilesctl,
 #               which is exactly what the bar's power-profile widget calls. Its

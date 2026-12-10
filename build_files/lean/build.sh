@@ -109,6 +109,21 @@ phase_base() {
     echo "::endgroup::"
 
     # ---------------------------------------------------------------------
+    # cliamp -- the CLI music player. The flagship downloads it (soft-fail); here
+    # a failed download fails the build, because "shipping without it" is a
+    # silent feature loss and set -e is on. No upstream checksum is published,
+    # so the hash below is the v2.4.0 asset pinned by hand.
+    # ---------------------------------------------------------------------
+    CLIAMP_URL="https://github.com/bjarneo/cliamp/releases/download/v2.4.0/cliamp-linux-amd64"
+    CLIAMP_SHA256="2ee17d8f613d9dd23d124b8f5580111610f5aa396b20f2818e388f7b7a227152"
+    echo "::group:: Installing cliamp (CLI music player)"
+    curl -fsSL -o /tmp/cliamp "${CLIAMP_URL}"
+    echo "${CLIAMP_SHA256}  /tmp/cliamp" | sha256sum -c -
+    install -Dm0755 /tmp/cliamp /usr/bin/cliamp
+    rm -f /tmp/cliamp
+    echo "::endgroup::"
+
+    # ---------------------------------------------------------------------
     # yt-dlp PO token provider. Same pinned release, hash and placement rules
     # as the flagship's build.sh (which documents why openssl3-libs is
     # installed here, after the package transaction, and why the --version
