@@ -48,9 +48,12 @@ No firefox, no chromium, no tailscale, no voxtype, no awscli, no dotnet, no
 ibus, no cups, no nautilus/GNOME stack, no `disktree`/`imv`/`evince`/`htop`, no
 `hermes-desktop` RPM (the agent is a per-user install), no `system-flatpaks.list`
 and no `flatpak-system-install.service` — flatpaks are the user's choice, the
-image only ships `flatpak`. The one removal that needs a block is firmware for
-hardware no hurunagus box has (`atheros-firmware`, `nvidia-gpu-firmware`): they
-arrive with `linux-firmware` in the base, so no manifest can decline them.
+image only ships `flatpak`. The one removal that needs a block is firmware for hardware no hurunagus box has
+(`atheros-firmware`, `nvidia-gpu-firmware`): they arrive with `linux-firmware` in
+the base, so no manifest can decline them. The radios that *are* in the fleet are
+named explicitly instead — `iwlwifi-mvm-firmware` (studiobox2, mini), `realtek-firmware`
+(mini's RTL8812BU dongle), `brcmfmac-firmware` (MacBook Pro's Broadcom) — because
+with weak deps off, iwlwifi does not come from the base at all.
 
 ## Two facts worth keeping
 
@@ -58,7 +61,8 @@ arrive with `linux-firmware` in the base, so no manifest can decline them.
 121 + `fluid-soundfont-lite-patches` 186 + `nvidia-gpu-firmware` 101 +
 `atheros-firmware` 49 + `nodejs22-docs` 50 + `tailscale` 50 all arrived as
 Recommends. The image installs with `--setopt=install_weak_deps=False` and names
-the wanted ones instead (`iw`, `iwlwifi-mvm-firmware`, `glibc-langpack-en`).
+the wanted ones instead (`iw`, `iwlwifi-mvm-firmware`, `realtek-firmware`,
+`brcmfmac-firmware`, `glibc-langpack-en`).
 
 **`hyprglaze.spec` Recommends `awscli2`.** Verified:
 `dnf5 repoquery --whatrecommends awscli2` → `hyprglaze`. One line in a COPR spec
@@ -93,8 +97,10 @@ portals make it second-class) and `omacontrol` (Hyprland IPC +
 - **Fonts.** The base carries only `adwaita-sans/mono`; the manifests add the
   emoji font and `omedora-nerd-fonts`. If any UI asks for Noto, add
   `google-noto-sans-fonts`.
-- **`atheros-firmware` removal** — verify no box in the fleet has an Atheros
-  card (measured: AX210 here, CNVi on mini, none on lounge-box).
+- **`atheros-firmware` removal** — every box was checked by hand: AX210
+  (studiobox2), Intel CNVi + Realtek RTL8812BU (mini), Broadcom (MacBook Pro),
+  wired only (lounge-box). No Atheros radio anywhere, so the removal stands; a
+  USB dongle of that make means deleting one line.
 - **The kernel phases** are shared with the flagship (`bash /ctx/build.sh
   kernel|sign`); the first lean build is what proves the reuse.
 - **What a fresh session actually needs** — the first build goes red on a name

@@ -27,8 +27,12 @@ never-use, and each CUT verdict is reversible by one line in a package list.
 
 ## Machine facts that decide packages
 
-- Wi-Fi on **every** box in the fleet is Intel (AX210 here, CNVi on mini, none on
-  lounge-box) → `atheros-firmware` (49 MB) serves no machine that exists.
+- Wi-Fi is **mixed** across the fleet, measured per box: studiobox2 = Intel AX210
+  (`iwlwifi`), mini = Intel CNVi (`iwlwifi`) **plus** a TP-Link Archer T3U USB
+  dongle (Realtek RTL8812BU, `rtw88_8822bu`), MacBook Pro = Broadcom
+  (`brcmfmac`), lounge-box = wired only. No box has an Atheros/Qualcomm-Atheros
+  radio, which is the only reason `atheros-firmware` (49 MB) can go — and it is
+  one line to put back for a USB dongle.
 - No fingerprint reader, no camera, no scanner, no WWAN modem on this box →
   `fprintd`, `ModemManager` have no hardware.
 - No printer is configured (`lpstat`: "No destinations added") → the CUPS stack runs
@@ -97,7 +101,7 @@ Sizes are real `%{SIZE}` from this image. "Reversal" is one line in a package li
 | `dotnet-runtime-10.0` | 71 | No requirer (weak-dep arrival). |
 | `tailscale` | 50 | Daemon not running; no `tailscale` in history. |
 | `nodejs22-docs` | 50 | Docs only; the runtime `nodejs22-libs` stays. |
-| `atheros-firmware` | 49 | Every fleet Wi-Fi card is Intel (measured). |
+| `atheros-firmware` | 49 | No box has an Atheros radio (AX210 · CNVi + RTL8812BU · Broadcom · wired-only). |
 | `disktree` | 28 | Omarchy 4.6 preinstall; baobab (Flatpak) is the disk-usage tool that got used. |
 | GNOME desktop remnants (24 pkgs: `gnome-shell`, `gnome-control-center`, `gdm`, `gnome-session-wayland-session`, `gnome-settings-daemon`, `nautilus`, `sushi`, `rygel`, `grilo*`, `orca`, `malcontent*`, `tecla`, `gnome-tour`, `gnome-color-manager`, `gnome-disk-utility`, `gnome-online-accounts`, `gnome-remote-desktop`, `evolution-data-server*`, `evolution-ews-core`) | 134 | Nothing on a Hyprland box uses them. `rpm -q --whatrequires` shows only other GNOME parts. This whole block disappears by construction on a `fedora-bootc` base. |
 | CUPS stack (`cups`, `cups-filters`, `cups-browsed`, `system-config-printer*`, `cups-pk-helper`, `ghostscript*`) | 18 | No printer configured; the daemon is enabled and idle. |

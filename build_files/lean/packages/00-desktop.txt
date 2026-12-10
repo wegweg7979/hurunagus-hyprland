@@ -36,10 +36,18 @@ btop
 fastfetch
 google-noto-color-emoji-fonts
 
-# network + wireless (Intel-only fleet; atheros is removed in build.sh)
+# network + wireless. The fleet is mixed, so name each radio's firmware
+# explicitly (with weak deps off, iwlwifi is NOT in the base):
+#   iwlwifi-mvm-firmware  studiobox2 AX210, mini's CNVi (AX201-class)
+#   realtek-firmware      mini's TP-Link Archer T3U (RTL8812BU, rtw88_8822bu)
+#   brcmfmac-firmware     the MacBook Pro's Broadcom (in the base, named here so
+#                         a base change cannot silently drop its Wi-Fi)
+# Also in the base and left alone: mt7xxx, nxpwireless, tiwilink, qcom-wwan.
 NetworkManager
 iw
 iwlwifi-mvm-firmware
+realtek-firmware
+brcmfmac-firmware
 bluez
 
 # locale (the base is C-only; the image removes glibc-all-langpacks)

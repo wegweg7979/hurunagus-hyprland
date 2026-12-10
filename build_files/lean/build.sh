@@ -74,10 +74,14 @@ phase_base() {
 
     install_manifest "${LEAN_DIR}/packages/30-host.txt"
 
-    # Firmware for hardware no hurunagus box has. These arrive as part of
+    # Firmware for radios and GPUs no hurunagus box has. These arrive as part of
     # linux-firmware in the base, so no manifest can decline them.
-    #   atheros-firmware    every fleet Wi-Fi card is Intel (AX210 / CNVi)
-    #   nvidia-gpu-firmware this desktop family is Intel iGPU
+    #   atheros-firmware    no box has an Atheros/Qualcomm-Atheros radio
+    #                       (studiobox2 AX210 · mini CNVi + Realtek RTL8812BU ·
+    #                       lounge-box wired only · MacBook Pro Broadcom)
+    #   nvidia-gpu-firmware no box has an NVIDIA GPU
+    # NOT removed, because a box needs them: brcmfmac (MacBook), realtek (mini's
+    # dongle), iwlwifi (studiobox2 + mini), cirrus-audio (MacBook codec).
     echo "::group:: Removing firmware for hardware the fleet does not have"
     dnf5 remove -y atheros-firmware nvidia-gpu-firmware || true
     echo "::endgroup::"
