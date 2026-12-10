@@ -18,13 +18,17 @@ virt-install
 flatpak
 
 # host plumbing the VM test proved is needed, not optional:
-#   tuned-ppd   org.freedesktop.UPower.PowerProfiles -- without it the bar's
-#               power-profile widget dies with "Service not activatable"
+#   power-profiles-daemon  org.freedesktop.UPower.PowerProfiles + powerprofilesctl,
+#               which is exactly what the bar's power-profile widget calls. Its
+#               own README says either provider works; this one is native, whereas
+#               tuned-ppd is a TuneD shim that then failed on SELinux
+#               (tuned_ppd_t denied write on a /var/log/tuned created at boot
+#               as var_log_t). One tool, one task.
 #   firewalld   the network config the fleet has always had
 #   avahi       fleetmsg resolves peers over mDNS (avahi-daemon.service)
 #   lm_sensors  the bar's temperature pill reads libsensors
 #   thermald, intel_lpmd  thermal/power daemons the flagship runs
-tuned-ppd
+power-profiles-daemon
 firewalld
 avahi
 lm_sensors

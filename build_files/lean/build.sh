@@ -181,10 +181,11 @@ phase_base() {
     enable_unit sshd.service
     enable_unit avahi-daemon.service          # fleetmsg resolves peers over mDNS
     enable_unit systemd-oomd.service
-    # The three the VM test proved: tuned-ppd backs
-    # org.freedesktop.UPower.PowerProfiles (the bar's profile widget), firewalld
-    # is the fleet's network policy, thermald/intel_lpmd are the thermal daemons.
-    enable_unit tuned-ppd.service
+    # The ones the VM test proved: power-profiles-daemon backs
+    # org.freedesktop.UPower.PowerProfiles (the bar's profile widget) natively,
+    # firewalld is the fleet's network policy, thermald/intel_lpmd are the
+    # thermal daemons.
+    enable_unit power-profiles-daemon.service
     enable_unit firewalld.service
     enable_unit thermald.service
     enable_unit intel_lpmd.service
