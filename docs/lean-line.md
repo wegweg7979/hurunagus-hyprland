@@ -284,3 +284,32 @@ which serves the same D-Bus API natively. `firewalld`, `avahi`, `lm_sensors`,
 package with a hyphen and a unit with an underscore. And `lean/build.sh` now runs
 `set -euo pipefail`: without `-e` a package name that does not resolve is
 ignored silently, which is how the wrong `intel_lpmd` spelling shipped.
+
+## Command parity: the check that found the missing Hyprland utils
+
+A lean box booted and "worked", yet Hyprland complained about missing Hyprland
+utilities and the IME, nightlight, screenshare picker, `ujust`, `pactl`, ImageMagick
+and `tmux` were all absent — none of which a package list proves, because they were
+never in the list to begin with. The check is mechanical:
+
+1. Walk `/usr/share/omarchy/{bin,shell,default/hypr}` and extract every command
+   token (start of line, after `| && ; $(`, `exec`).
+2. Keep the ones that are real executables on a *working* box (the flagship), which
+   drops the QML/Lua identifiers that look like commands.
+3. Ask a booted lean box which of those are missing: 575 names, 74 missing on the
+   first pass.
+
+Of those 74, 63 were legitimate — dropped features (firefox, cliamp, dotnet,
+tailscale, voxtype, printing, fingerprint), per-user tools (`gh`, `hermes`, agent
+CLIs from mise), positional noise (`GET`, `cancel`, `service`, `script`), and
+`sbverify` (installed by the sign phase, so absent only in unsigned builds).
+Eleven were genuine gaps, now named in `00-desktop.txt`: `hyprland-guiutils`,
+`hyprland-preview-share-picker`, `hyprsunset`, `fcitx5`, `fcitx5-configtool`,
+`just`, `tmux`, `lua`, `wtype`, `ImageMagick`, `pulseaudio-utils`.
+
+Re-run after the fix: 1,501 packages, and nothing missing that the session calls.
+The cost is real — those eleven packages and their dependencies are ~46 packages —
+and it is the price of the desktop working rather than merely booting.
+
+Follow-up worth doing: turn this into a build-time gate with a committed
+`intentional-absent.txt`, so the next such gap fails the build instead of a box.
