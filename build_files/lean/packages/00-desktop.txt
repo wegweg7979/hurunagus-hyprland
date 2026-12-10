@@ -44,3 +44,21 @@ bluez
 
 # locale (the base is C-only; the image removes glibc-all-langpacks)
 glibc-langpack-en
+
+# Feature parity with the flagship, limited to what the Omarchy commands and the
+# payload actually invoke: mounts/automount, session dirs, clipboard plumbing,
+# QR + OCR capture, colour picker, screen recording, hardware info, and the
+# Secure Boot enrolment helper the payload ships.
+udisks2
+gvfs
+xdg-user-dirs
+socat
+inotify-tools
+qrencode
+zbar
+tesseract
+tesseract-langpack-eng
+hyprpicker
+gpu-screen-recorder
+inxi
+mokutil

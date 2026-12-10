@@ -93,14 +93,21 @@ portals make it second-class) and `omacontrol` (Hyprland IPC +
 - **Fonts.** The base carries only `adwaita-sans/mono`; the manifests add the
   emoji font and `omedora-nerd-fonts`. If any UI asks for Noto, add
   `google-noto-sans-fonts`.
-- **CLI extras the omarchy commands call on demand** (`zbarimg`, `qrencode`,
-  `tesseract`, `wf-recorder`, `gpu-screen-recorder`, `lazydocker`). Rows are
-  gated by `omarchy-cmd-present`, so they hide rather than fail, but the
-  features are simply absent until added to `00-desktop.txt`.
 - **`atheros-firmware` removal** — verify no box in the fleet has an Atheros
   card (measured: AX210 here, CNVi on mini, none on lounge-box).
 - **The kernel phases** are shared with the flagship (`bash /ctx/build.sh
   kernel|sign`); the first lean build is what proves the reuse.
+- **What a fresh session actually needs** — the first build goes red on a name
+  that does not resolve, and then a boot is the only way to find a *missing*
+  binary behind a menu row.
+
+## Package-name check (done)
+
+All 88 names across the four manifests resolve in a `fedora-bootc:45` container
+with the omedora COPR, negativo17, the brave repo and the twelve app COPRs
+enabled: `RESOLVED=88/88 MISSING=0`. Two of them (`hyprpicker`,
+`gpu-screen-recorder`) live in the omedora COPR, not Fedora — they are the reason
+that repo must stay enabled in the build.
 
 ## Next steps
 
