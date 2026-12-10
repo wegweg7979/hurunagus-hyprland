@@ -31,6 +31,13 @@ igt-gpu-tools
 pipewire
 pipewire-pulseaudio
 wireplumber
+# AirPlay/HomePod sinks. pipewire-libs carries libpipewire-module-raop-discover,
+# but only this package enables it: it ships
+# /usr/share/pipewire/pipewire.conf.d/50-raop.conf -> .../pipewire.conf.avail/50-raop.conf.
+# The ublue base had it, the lean manifest never asked for it, so the HomePods
+# simply were not there. Discovery is mDNS, so avahi-daemon must be running
+# (it is enabled in build.sh).
+pipewire-config-raop
 
 # the tools the session and the omarchy commands call directly
 foot
