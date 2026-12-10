@@ -80,8 +80,13 @@ Two things about it that the image must not break:
   the running kernel. Dropping `-devel-matched` to save 89 MB would leave this
   box without Wi-Fi on the next kernel bump.
 - **Its camera does not work today** — no `/dev/video*`, no `facetimehd` or `uvc`
-  module, and `facetimehd` is out-of-tree. Not a regression to protect.
-  Its Broadcom Bluetooth is fine (`btusb` + `linux-firmware`).
+  module. Wanted later, and the shape is known: `facetimehd` is out-of-tree and
+  not in Fedora (verified: no `facetimehd*` package available), so it becomes a
+  second layered exception like `akmod-wl`, plus a firmware blob that cannot be
+  shipped — `firmware.bin` is extracted from macOS's own
+  `AppleCameraInterface` on that machine (`/lib/firmware/facetimehd/` is empty
+  today). So: akmod on the host + a one-time extraction step, never an image
+  package. Its Broadcom Bluetooth is fine (`btusb` + `linux-firmware`).
 
 ## What is deliberately absent
 
