@@ -17,6 +17,20 @@ virt-install
 # preinstalled and flatpak-system-install.service is deliberately not enabled.
 flatpak
 
+# host plumbing the VM test proved is needed, not optional:
+#   tuned-ppd   org.freedesktop.UPower.PowerProfiles -- without it the bar's
+#               power-profile widget dies with "Service not activatable"
+#   firewalld   the network config the fleet has always had
+#   avahi       fleetmsg resolves peers over mDNS (avahi-daemon.service)
+#   lm_sensors  the bar's temperature pill reads libsensors
+#   thermald, intel_lpmd  thermal/power daemons the flagship runs
+tuned-ppd
+firewalld
+avahi
+lm_sensors
+thermald
+intel_lpmd
+
 # build toolchain: the user compiles his own Qt apps on these boxes, and the
 # kernel -devel-matched (phase "kernel") needs the compiler anyway.
 gcc
