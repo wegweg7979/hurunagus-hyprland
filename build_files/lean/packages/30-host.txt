@@ -29,7 +29,7 @@ firewalld
 avahi
 lm_sensors
 thermald
-intel_lpmd
+intel-lpmd
 
 # build toolchain: the user compiles his own Qt apps on these boxes, and the
 # kernel -devel-matched (phase "kernel") needs the compiler anyway.

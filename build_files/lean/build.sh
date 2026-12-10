@@ -13,7 +13,7 @@
 # so "nothing unused" stays true across upstream releases. The one exception is
 # firmware for hardware the fleet does not have, which arrives from the base and
 # is removed explicitly (see below).
-set -ouex pipefail
+set -euo pipefail
 PHASE="${1:-base}"
 
 LEAN_DIR=/ctx/lean
@@ -187,7 +187,7 @@ phase_base() {
     enable_unit tuned-ppd.service
     enable_unit firewalld.service
     enable_unit thermald.service
-    enable_unit intel_lpmd.service
+    enable_unit intel-lpmd.service
     enable_unit podman.socket
     enable_unit virtqemud.socket
     enable_unit virtnetworkd.socket
