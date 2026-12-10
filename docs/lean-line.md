@@ -168,3 +168,38 @@ that repo must stay enabled in the build.
 2. Installer: add a `lean` variant to `hurunagus-installer`'s `variants.conf`.
 3. hurubase: it takes an image address already, so both lines are reachable
    without changes.
+
+## What the ~850 missing packages actually are
+
+Set difference, host image vs the measured lean container, by package name:
+**852 names / 2.94 GB leave, 70 / 0.68 GB arrive** (2231 names vs 1449; the
+`rpm -qa` line counts multilib twice, hence 2253 vs 2231).
+
+| bucket | pkgs | MB | what it was |
+|---|---|---|---|
+| asked-for cuts | ~20 | 940 | firefox+langpacks 348, voxtype 117, awscli2+botocore 269 (weak deps), dotnet 71, tailscale 50, atheros+nvidia firmware 150, cups+hplip+gutenprint 53 |
+| GNOME stack | 36 | 139 | gnome-shell, mutter, control-center, nautilus, orca, rygel, grilo, evolution-data-server, sushi, tecla, malcontent, gweather |
+| KDE extras | 57 | 137 | icon themes, kio-extras, kf6 doc/i18n addons — the ones `kde-connect` itself does not need |
+| orphan webkit | 2 | 126 | `webkit2gtk4.1` + `javascriptcoregtk4.1`: nothing requires them (the iCloud suite links `webkitgtk6.0`) |
+| fonts | 139 | 83 | Yaru 78, Noto Sans 43, CJK/latin extras — Adwaita + nerd + emoji stay |
+| dev headers | 27 | 203 | `qt6-*-devel` 56, `vulkan-headers` 40, `libstdc++-devel` 41, misc |
+| accessibility | ~12 | 97 | orca, speech-dispatcher, espeak-ng, brltty, liblouis |
+| input methods | 21 | 62 | ibus engines, anthy, libpinyin, libchewing (fcitx5 core stays) |
+| language runtimes | 107 | 207 | python3 modules 43/50, perl 44/7, ruby-libs 15 — dependency sprawl |
+| misc junk | ~15 | 120 | buildah 33, vim-common 39, unicode-ucd 38, mozjs140 20, gettext 18, docbook 15, freeipmi, hdf5, assimp, tree-sitter-cli |
+| GStreamer/audio libs | 17 | 45 | plugins the host never loads; Flatpak runtimes bring their own |
+
+Four of these were my mistakes, now fixed: `iwlbluetooth-firmware` (Bluetooth on
+both Intel boxes — the base does not carry it), `starship` (the prompt),
+`intel-vaapi-driver` (Haswell decode) and `kde-connect` (which I had dropped
+from the manifest entirely while the inventory lists it as a used feature).
+
+Left as decisions, not assumptions:
+
+1. `hermes-desktop` 528 MB — the only image-delivered route to the GUI.
+2. `kde-connect` 70 pkgs / 186 MB — in the manifest now; say so to cut it.
+3. `qt6-*-devel` + `vulkan-headers` 11 pkgs / 147 MB — without them the box
+   cannot compile huruwave/hurutube/airgraph; `distrobox` is already in the
+   image, so building in a container costs zero packages.
+4. `herdr` 20.9 + `lazygit` 20.7 MB — both have `~/.config` state, three history
+   hits total.

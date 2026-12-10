@@ -49,6 +49,7 @@ libnotify
 upower
 btop
 fastfetch
+starship
 google-noto-color-emoji-fonts
 
 # network + wireless. Both radios are named because with weak deps off the base
@@ -66,7 +67,14 @@ NetworkManager
 iw
 iwlwifi-mvm-firmware
 realtek-firmware
+# Bluetooth on BOTH Intel boxes is fed from this package (studiobox2 AX210 BT,
+# mini AX201 BT: /lib/firmware/intel/ibt-*), and the base does not carry it.
+iwlbluetooth-firmware
 bluez
+
+# phone: paired iPhone, SMS and file send, and Bluetooth media keys via
+# mpris-proxy. 70 packages / 186 MB -- the single biggest optional feature here.
+kde-connect
 
 # locale (the base is C-only; the image removes glibc-all-langpacks)
 glibc-langpack-en
