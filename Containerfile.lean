@@ -6,10 +6,14 @@
 # installer/hurubase reach either image by address.
 #
 # Measured (throwaway containers, rpm -qa after each block):
-#   fedora-bootc:45                540 packages / 1.63 GB
+#   fedora-bootc:45                 540 packages / 1.63 GB
 #   this spec (all blocks + kernel) 1,470 packages / 6.47 GB
 #   the flagship today              2,253 packages / 8.73 GB
-# See docs/lean-line.md for the block-by-block ladder and what is deliberately
+# The kernel is no longer swapped in: this line runs the BASE's stock Fedora
+# kernel, and full preemption is a boot argument shipped as
+# build_files/lean/kargs.d/40-preempt-full.toml (Fedora's kernel is built
+# CONFIG_PREEMPT_DYNAMIC=y with PREEMPT_LAZY as the default model). See
+# docs/lean-line.md for the block-by-block ladder and what is deliberately
 # absent.
 
 FROM scratch AS ctx
@@ -23,44 +27,21 @@ COPY system_files /system_files
 FROM quay.io/fedora/fedora-bootc:45
 
 ARG ALL_BUST=0
-ARG KERNEL_BUST=0
-ARG KERNEL_PIN=7.3.8-1.cachyos1.fc45
 
 ### [IM]MUTABLE /opt
 ## Same reason as the flagship: RPMs that unpack into /opt (brave-origin) fail
 ## when /opt is a symlink. Harmless when it is already a real directory.
 RUN [ -L /opt ] && rm /opt && mkdir /opt || true
 
-### Phase 1/3 -- packages, payload, services
+### Phase 1/2 -- packages, payload, services, kernel args, initramfs
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache/libdnf5 \
     --mount=type=tmpfs,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
     ALL_BUST="${ALL_BUST}" /ctx/lean/build.sh base
 
-### Phase 2/3 -- CachyOS kernel swap, pinned, and its initramfs
-## Reuses the flagship's phase verbatim: one implementation, two images.
-RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
-    --mount=type=cache,dst=/var/cache/libdnf5 \
-    --mount=type=tmpfs,dst=/var/log \
-    --mount=type=tmpfs,dst=/tmp \
-    ALL_BUST="${ALL_BUST}" KERNEL_BUST="${KERNEL_BUST}" KERNEL_PIN="${KERNEL_PIN}" \
-    /ctx/lean/build.sh kernel
-
-### Phase 3/3 -- Secure Boot signing (own layer: the layer cache cannot see the
-## secret, and a cached kernel layer must never ship unsigned)
-ARG SB_SIGNING=on
-RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
-    --mount=type=cache,dst=/var/cache/libdnf5 \
-    --mount=type=tmpfs,dst=/var/log \
-    --mount=type=tmpfs,dst=/tmp \
-    --mount=type=secret,id=sb_signing_key,required=false \
-    SB_SIGNING="${SB_SIGNING}" \
-    SB_SIGNING_KEY_FILE=/run/secrets/sb_signing_key \
-    /ctx/lean/build.sh sign
-
-# Cleaning up what every dnf transaction recreated. Must be the last phase: the
-# kernel phase runs dnf again after phase_base's own cleanup.
+# Cleaning up what every dnf transaction recreated. Must be last: the initramfs
+# rebuild and the dnf work in phase_base leave /run and /var caches behind.
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     /ctx/lean/build.sh clean
 

@@ -31,7 +31,7 @@ Measured 2026-12-10 in throwaway `quay.io/fedora/fedora-bootc:45` containers,
 | flatpak | +14 | 1251 |
 | qemu + libvirt + virt-install | +168 | 1419 |
 | dev/hw/net basics | +43 | 1462 |
-| cachyos kernel + devel-matched | +8 | 1470 |
+| stock kernel (from the base) + kernel-devel-matched | +8 | 1470 |
 
 **1,470 packages / 6.47 GB**, against the flagship's 2,253 / 8.73 GB.
 
@@ -43,8 +43,9 @@ That was the estimate. The image that now exists was **built** (`Containerfile.l
 | packages | 2,253 | **1,447** |
 | rpm sizes | 8.73 GB | **5.79 GB** |
 | image on disk | 13.6 GB | **7.46 GB** |
-| kernel | cachyos | cachyos `7.3.8-1.cachyos1`, stock Fedora kernel removed |
-| initramfs | — | 122 MB in `/usr/lib/modules/7.3.8-1.cachyos1.fc45.x86_64/` |
+| kernel | cachyos | **the base's stock Fedora kernel** (was cachyos `7.3.8-1.cachyos1` + stock removed, in the build measured below) |
+| kernel args | — | `preempt=full` via `build_files/lean/kargs.d/40-preempt-full.toml` (Fedora's kernel is `PREEMPT_LAZY` by default) |
+| initramfs | — | rebuilt in `phase_base` for the stock kernel, so the plymouth theme is inside it (the base built its own before the payload existed) |
 | `bootc container lint` | — | 12 passed, 1 skipped, 2 warnings |
 
 The gap between the 1,470 estimate and the 1,447 build is `install_weak_deps=False`
@@ -91,9 +92,10 @@ Two things about it that the image must not break:
   `/lib/modules/$(uname -r)/extra/wl/wl.ko.xz`, and `rpm-ostree status` shows
   `LayeredPackages: akmod-wl` + `LocalPackages: rpmfusion-nonfree-release-45`.
   That is the standing exception to "no layered rpms", and it is why
-  `kernel-cachyos-devel-matched` exists in the image: the akmod compiles against
-  the running kernel. Dropping `-devel-matched` to save 89 MB would leave this
-  box without Wi-Fi on the next kernel bump.
+  `kernel-devel-matched` exists in the image: the akmod compiles against
+  the running kernel, and the kernel is now the base's stock Fedora build.
+  Dropping the headers to save the space would leave this box without Wi-Fi on
+  the next kernel bump.
 - **Its camera does not work today** — no `/dev/video*`, no `facetimehd` or `uvc`
   module. Wanted later, and the shape is known: `facetimehd` is out-of-tree and
   not in Fedora (verified: no `facetimehd*` package available), so it becomes a
@@ -179,8 +181,19 @@ portals make it second-class) and `omacontrol` (Hyprland IPC +
   (studiobox2), Intel AX101NGW + Realtek RTL8812BU (mini, both interfaces live),
   BCM4360 (MacBook Pro 11,1), wired only (lounge-box). No Atheros radio anywhere, so the removal stands; a
   USB dongle of that make means deleting one line.
-- **The kernel phases** are shared with the flagship (`bash /ctx/build.sh
-  kernel|sign`); the first lean build is what proves the reuse.
+- **No kernel swap, and that is deliberate.** The lean line runs the base's
+  stock Fedora kernel. Full preemption is therefore a *boot argument*, not a
+  kernel to maintain: `/usr/lib/bootc/kargs.d/40-preempt-full.toml` in the image
+  (`kargs = ["preempt=full"]`), because Fedora builds one kernel with
+  `CONFIG_PREEMPT_DYNAMIC=y` and `PREEMPT_LAZY` as the default model. The
+  flagship still swaps in CachyOS; the lean line gains no COPR, no `KERNEL_PIN`,
+  no weekly pin bump and no Secure Boot signing (Fedora's vmlinuz is signed by
+  the key shim already trusts). What it keeps is the initramfs rebuild in
+  `phase_base` — the plymouth theme arrives after the base built its own, so
+  dropping that block silently loses the boot splash.
+- **The kernel phases** were once shared with the flagship (`bash /ctx/build.sh
+  kernel|sign`); they are gone from this line, and `lean/build.sh` now accepts
+  `base|clean` only.
 - **What a fresh session actually needs** — the first build goes red on a name
   that does not resolve, and then a boot is the only way to find a *missing*
   binary behind a menu row.
@@ -243,7 +256,7 @@ Left as decisions, not assumptions:
 - **`herdr`, `lazygit`: out.** Neither is used; neither is in the manifest.
 - **No `-devel` block.** Apps are built in containers (`distrobox` and `podman`
   are in the image), so `qt6-*-devel`, `vulkan-headers` and `libstdc++-devel`
-  (11 pkgs / 147 MB) are not carried. This also means `kernel-cachyos-devel-matched`
+  (11 pkgs / 147 MB) are not carried. This also means `kernel-devel-matched`
   is kept *only* for the MacBook's `akmod-wl`, never for on-box app builds.
 - **`hermes-desktop` (528 MB): not in the lean line.** Measured reasoning: the
   GUI in use is built per-user from `~/.hermes/hermes-agent` — the running
@@ -302,7 +315,8 @@ never in the list to begin with. The check is mechanical:
 Of those 74, 63 were legitimate — dropped features (firefox, cliamp, dotnet,
 tailscale, voxtype, printing, fingerprint), per-user tools (`gh`, `hermes`, agent
 CLIs from mise), positional noise (`GET`, `cancel`, `service`, `script`), and
-`sbverify` (installed by the sign phase, so absent only in unsigned builds).
+`sbverify` (installed by the flagship's `sign` phase, so the lean line — which no
+longer signs anything — should be expected to lack it).
 Eleven were genuine gaps, now named in `00-desktop.txt`: `hyprland-guiutils`,
 `hyprland-preview-share-picker`, `hyprsunset`, `fcitx5`, `fcitx5-configtool`,
 `just`, `tmux`, `lua`, `wtype`, `ImageMagick`, `pulseaudio-utils`.

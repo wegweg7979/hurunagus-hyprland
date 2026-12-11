@@ -1,0 +1,14 @@
+# Full preemption at boot.
+#
+# bootc applies every /usr/lib/bootc/kargs.d/*.toml on install and on upgrade,
+# so this is the image-level way to set a kernel argument -- no per-host
+# `rpm-ostree kargs`, no rebuild of the kernel.
+#
+# Why an argument and not a different kernel: Fedora ships ONE kernel build with
+# CONFIG_PREEMPT_DYNAMIC=y and PREEMPT_LAZY as the default model, so the
+# preemption model is a boot-time choice ("preempt= [KNL] Select preemption mode
+# if you have CONFIG_PREEMPT_DYNAMIC", kernel-parameters.txt). `full` preempts
+# anywhere the kernel has not explicitly disabled it and lets tasks yield
+# contended spinlocks; `lazy` hands a running task one HZ tick to yield itself
+# first. This restores the model the CachyOS kernel used to build in.
+kargs = ["preempt=full"]

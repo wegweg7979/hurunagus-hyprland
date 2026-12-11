@@ -39,8 +39,15 @@ lm_sensors
 thermald
 intel-lpmd
 
-# build toolchain: the user compiles his own Qt apps on these boxes, and the
-# kernel -devel-matched (phase "kernel") needs the compiler anyway.
+# Kernel headers, kept ONLY for the MacBook Pro's layered akmod-wl (the standing
+# exception to "no layered rpms"): the module compiles against the RUNNING
+# kernel, so the matched -devel has to be in the image or that box loses Wi-Fi on
+# its next kernel bump. Fedora's kernel-devel-matched resolves to the same NEVRA
+# as the base image's kernel-core (measured: both 7.3.8-300.fc45), so this pulls
+# the headers and never a second kernel.
+kernel-devel-matched
+
+# build toolchain: the user compiles his own Qt apps on these boxes.
 gcc
 gcc-c++
 cmake

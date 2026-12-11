@@ -2,12 +2,20 @@
 # hurunagus-hyprland:lean -- the same desktop, built from the bare Fedora bootc
 # base with nothing in it that a feature does not name.
 #
+# The kernel is the BASE image's stock Fedora kernel (quay.io/fedora/fedora-bootc)
+# -- nothing in this line swaps it. Two consequences worth knowing before editing:
+#   * `preempt=full` is a BOOT ARGUMENT, not a rebuild: Fedora's kernel is built
+#     CONFIG_PREEMPT_DYNAMIC=y with PREEMPT_LAZY as the default model, so the
+#     kargs.d drop-in installed in phase_base restores full preemption (which is
+#     what the CachyOS kernel built in, and why leaving this out is a silent
+#     behaviour change rather than a visible one).
+#   * the base builds an initramfs for its own kernel before this build runs, so
+#     the plymouth theme and plymouthd.conf that arrive with the payload are NOT
+#     in it until dracut runs here. phase_base rebuilds it for that reason alone.
+#
 # Phases (Containerfile.lean runs each as its own layer):
-#   base    repos, the package manifests, payload, services   (cacheable)
-#   kernel  the CachyOS kernel swap + initramfs               (weekly)  -- reuses
-#   sign    Secure Boot signing of the kernel                 (key)     -- the
-#                                                                          flagship
-#                                                                          build.sh
+#   base    repos, the package manifests, payload, services, initramfs (cacheable)
+#   clean   the /run and /var caches every dnf transaction recreates  (last)
 # There is NO resolver, NO EXCLUDED_PACKAGES and NO dnf5-remove trim block here
 # on purpose: every package is named by the manifest of the block that needs it,
 # so "nothing unused" stays true across upstream releases. The one exception is
@@ -165,6 +173,55 @@ phase_base() {
     cp -a /usr/share/sddm/themes/omarchy /usr/share/omarchy/default/sddm/omarchy
     echo "::endgroup::"
 
+    # ---------------------------------------------------------------------
+    # Boot-time kernel arguments. The kernel itself is the base's stock Fedora
+    # build (CONFIG_PREEMPT_DYNAMIC=y, PREEMPT_LAZY default), so full preemption
+    # is a kargs.d drop-in rather than a kernel to maintain: bootc applies it on
+    # install and on upgrade, on every box the image lands on.
+    # ---------------------------------------------------------------------
+    echo "::group:: Full preemption at boot (bootc kargs.d)"
+    install -Dm0644 "${LEAN_DIR}/kargs.d/40-preempt-full.toml" \
+        /usr/lib/bootc/kargs.d/40-preempt-full.toml
+    test -f /usr/lib/bootc/kargs.d/40-preempt-full.toml
+    echo "::endgroup::"
+
+    # ---------------------------------------------------------------------
+    # Rebuild the stock kernel's initramfs. The base image built one before this
+    # build started, so the plymouth theme, its plymouthd.conf and anything else
+    # the payload ships for early boot are absent from it until dracut runs here.
+    # Same invocation the flagship's kernel phase uses, minus the swap itself.
+    # ---------------------------------------------------------------------
+    echo "::group:: Regenerating the initramfs for the stock kernel"
+    mapfile -t KERNEL_DIRS < <(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d | sort)
+    if (( ${#KERNEL_DIRS[@]} != 1 )); then
+        printf 'expected exactly one /usr/lib/modules entry, found %s\n' \
+            "${#KERNEL_DIRS[@]}" >&2
+        printf 'This line ships no kernel swap, so a second kernel means a package pulled one in; kernel-devel-matched resolving to a version other than the base kernel-core is the usual cause.\n' >&2
+        exit 1
+    fi
+    KERNEL_VERSION="$(basename "${KERNEL_DIRS[0]}")"
+    DRACUT_NO_XATTR=1 dracut \
+        --no-hostonly \
+        --kver "${KERNEL_VERSION}" \
+        --reproducible \
+        --add ostree \
+        -f "${KERNEL_DIRS[0]}/initramfs.img"
+    # dracut writes outside any RPM transaction, so no scriptlet labels it. The
+    # base's own initramfs is 0600; match it.
+    chmod 0600 "${KERNEL_DIRS[0]}/initramfs.img"
+    if command -v restorecon >/dev/null 2>&1; then
+        restorecon "${KERNEL_DIRS[0]}/initramfs.img" 2>/dev/null || true
+    fi
+    # dracut can log a failure and still exit 0, and a size check alone cannot
+    # tell an empty initramfs from one missing the splash, so read the archive.
+    if ! lsinitrd "${KERNEL_DIRS[0]}/initramfs.img" | grep -qi plymouth; then
+        printf 'initramfs for %s does not carry plymouth; refusing to ship a boot splash that will not appear\n' \
+            "${KERNEL_VERSION}" >&2
+        exit 1
+    fi
+    echo "initramfs rebuilt for ${KERNEL_VERSION}: $(stat -c %s "${KERNEL_DIRS[0]}/initramfs.img") bytes, plymouth present"
+    echo "::endgroup::"
+
     # One Hyprland login session only.
     rm -f /usr/share/wayland-sessions/omedora.desktop \
           /usr/share/wayland-sessions/hyprland.desktop \
@@ -233,23 +290,17 @@ case "${PHASE}" in
     base)
         phase_base
         ;;
-    kernel|sign)
-        # The kernel swap and its Secure Boot signing are the flagship's, reused
-        # verbatim (one implementation, two images).
-        exec bash /ctx/build.sh "${PHASE}"
-        ;;
     clean)
-        # Runs LAST, after the kernel phase has used dnf again. /run/dnf and the
-        # /var caches are recreated by every transaction, so cleaning them in
-        # phase_base is not enough -- that is what the first build's
-        # nonempty-run-tmp lint warning was reporting.
+        # Runs LAST. /run/dnf and the /var caches are recreated by every dnf
+        # transaction, so cleaning them inside phase_base is not enough -- that is
+        # what the first build's nonempty-run-tmp lint warning was reporting.
         rm -rf /run/dnf /run/gluster \
                /var/lib/dnf /var/cache/ldconfig/aux-cache /var/cache/swcatalog \
                /var/cache/libX11 /var/cache/libvirt \
                /var/log/dnf.log /var/log/dnf.librepo.log /var/log/dnf.rpm.log /var/log/hawkey.log
         ;;
     *)
-        echo "lean/build.sh: unknown phase '${PHASE}' (expected base|kernel|sign|clean)" >&2
+        echo "lean/build.sh: unknown phase '${PHASE}' (expected base|clean)" >&2
         exit 1
         ;;
 esac

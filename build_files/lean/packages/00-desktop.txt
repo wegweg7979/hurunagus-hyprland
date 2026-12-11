@@ -96,8 +96,8 @@ pulseaudio-utils
 # The MacBook Pro 11,1's BCM4360 is NOT brcmfmac -- it runs the out-of-tree `wl`
 # driver, layered on that one host as akmod-wl from rpmfusion-nonfree (the
 # standing exception to "no layered rpms"). That layer builds against
-# kernel-cachyos-devel-matched, which is why that package is in 30-host.txt and
-# must not be dropped. brcmfmac-firmware stays in the base untouched (harmless,
+# kernel-devel-matched (the BASE's stock Fedora kernel's headers), which is why
+# that package is in 30-host.txt and must not be dropped. brcmfmac-firmware stays in the base untouched (harmless,
 # and cutting more firmware than necessary buys nothing); the Mac's Broadcom
 # Bluetooth (05ac:8289) is covered by linux-firmware itself.
 NetworkManager
