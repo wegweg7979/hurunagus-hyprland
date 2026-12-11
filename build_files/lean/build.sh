@@ -218,8 +218,15 @@ phase_base() {
     # libraries match that word while the theme is absent, and this file is
     # exactly what the payload overrides, so finding it proves the module, the
     # theme and our watermark all made it in.
-    if ! lsinitrd "${KERNEL_DIRS[0]}/initramfs.img" \
-            | grep -q 'usr/share/plymouth/themes/spinner/watermark.png'; then
+    #
+    # The listing goes into a variable FIRST and is matched with a here-string.
+    # `lsinitrd ... | grep -q PATTERN` is a false negative under `set -o
+    # pipefail`: grep -q exits on the first match, lsinitrd dies of SIGPIPE, and
+    # the pipeline reports 141 -- so a perfectly good initramfs fails the check
+    # (measured in a fedora-bootc:45 container: pipeline exit 141 while the
+    # pattern was present).
+    INITRAMFS_LISTING="$(lsinitrd "${KERNEL_DIRS[0]}/initramfs.img")"
+    if ! grep -q 'usr/share/plymouth/themes/spinner/watermark.png' <<<"${INITRAMFS_LISTING}"; then
         printf 'initramfs for %s has no spinner theme watermark, so the boot splash would not appear (is plymouth + plymouth-theme-spinner in 00-desktop.txt?)\n' \
             "${KERNEL_VERSION}" >&2
         exit 1
