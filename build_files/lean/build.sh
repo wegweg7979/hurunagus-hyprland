@@ -142,6 +142,27 @@ phase_base() {
     echo "::endgroup::"
 
     # ---------------------------------------------------------------------
+    # Speech output: the Azure neural voice (`omarchy read`, speech-dispatcher).
+    # Same block as the flagship's build.sh — kept in step with it the way the
+    # bgutil block above is, because Containerfile.lean runs THIS script.
+    # ---------------------------------------------------------------------
+    echo "::group:: Vendoring edge-tts for the Azure neural voice"
+    dnf5 install -y python3-pip
+    python3 -m venv /usr/lib/hurunagus/edge-tts
+    /usr/lib/hurunagus/edge-tts/bin/pip install --no-cache-dir --disable-pip-version-check edge-tts
+    test -x /usr/lib/hurunagus/edge-tts/bin/edge-tts
+    echo "edge-tts: $(/usr/lib/hurunagus/edge-tts/bin/edge-tts --version)"
+    echo "::endgroup::"
+
+    echo "::group:: Registering the edge-tts speech-dispatcher module"
+    sed -i 's|^AddModule "espeak-ng".*|&\nAddModule "edge"      "sd_generic"  "edge-tts.conf"|' \
+        /etc/speech-dispatcher/speechd.conf
+    sed -i 's|^LogLevel .*|&\nDefaultModule "edge"|' /etc/speech-dispatcher/speechd.conf
+    grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf
+    grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf
+    echo "::endgroup::"
+
+    # ---------------------------------------------------------------------
     # Payload. Identical to the flagship's: the look, the bar plugins, the menu,
     # the payload replay, the SDDM theme and the units all live in system_files.
     # ---------------------------------------------------------------------
