@@ -155,11 +155,17 @@ phase_base() {
     echo "::endgroup::"
 
     echo "::group:: Registering the edge-tts speech-dispatcher module"
-    sed -i 's|^AddModule "espeak-ng".*|&\nAddModule "edge"      "sd_generic"  "edge-tts.conf"|' \
-        /etc/speech-dispatcher/speechd.conf
-    sed -i 's|^LogLevel .*|&\nDefaultModule "edge"|' /etc/speech-dispatcher/speechd.conf
-    grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf
-    grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf
+    # speech-dispatcher is a named lean package (packages/30-host.txt); the guard
+    # keeps a build alive if that ever changes, rather than failing on a sed.
+    if [[ -f /etc/speech-dispatcher/speechd.conf ]]; then
+        sed -i 's|^AddModule "espeak-ng".*|&\nAddModule "edge"      "sd_generic"  "edge-tts.conf"|' \
+            /etc/speech-dispatcher/speechd.conf
+        sed -i 's|^LogLevel .*|&\nDefaultModule "edge"|' /etc/speech-dispatcher/speechd.conf
+        grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf
+        grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf
+    else
+        echo "warning: speech-dispatcher is not in this image; skipping module registration" >&2
+    fi
     echo "::endgroup::"
 
     # ---------------------------------------------------------------------

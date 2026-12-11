@@ -65,3 +65,8 @@ nodejs22
 
 # `omarchy read` strips page HTML with html2text before speaking it.
 python3-html2text
+
+# Speech output. `omarchy read` talks to edge-tts directly, but spd-say and
+# `fleetmsg send -u` go through speech-dispatcher, whose generic module is what
+# carries the Azure voice. On the flagship orca is what pulls this in.
+speech-dispatcher

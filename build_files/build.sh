@@ -553,11 +553,18 @@ echo "::endgroup::"
 # packages never touch an /etc file another package owns, and speechd.conf is the
 # speech-dispatcher package's.
 echo "::group:: Registering the edge-tts speech-dispatcher module"
-sed -i 's|^AddModule "espeak-ng".*|&\nAddModule "edge"      "sd_generic"  "edge-tts.conf"|' \
-    /etc/speech-dispatcher/speechd.conf
-sed -i 's|^LogLevel .*|&\nDefaultModule "edge"|' /etc/speech-dispatcher/speechd.conf
-grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf
-grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf
+# Guarded: on the lean line speech-dispatcher is a named package (30-host.txt),
+# on the flagship orca drags it in — but a build must not die on a box that has
+# neither, so a missing config is a warning, not a failure.
+if [[ -f /etc/speech-dispatcher/speechd.conf ]]; then
+    sed -i 's|^AddModule "espeak-ng".*|&\nAddModule "edge"      "sd_generic"  "edge-tts.conf"|' \
+        /etc/speech-dispatcher/speechd.conf
+    sed -i 's|^LogLevel .*|&\nDefaultModule "edge"|' /etc/speech-dispatcher/speechd.conf
+    grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf
+    grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf
+else
+    echo "warning: speech-dispatcher is not in this image; skipping module registration" >&2
+fi
 echo "::endgroup::"
 
 # ---------------------------------------------------------------------------
