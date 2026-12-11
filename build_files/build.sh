@@ -532,8 +532,33 @@ install_packages "${PACKAGES[@]}" "${EXTRA_PACKAGES[@]}"
 echo "::endgroup::"
 
 # ---------------------------------------------------------------------------
-# Hurunagus system files, SDDM theme, session and first-boot services
+# Speech output: the Azure neural voice (`omarchy read`, speech-dispatcher)
 # ---------------------------------------------------------------------------
+# edge-tts is a python tool with no Fedora package, so it lives in a venv under
+# /usr/lib rather than being pip-installed into /usr/lib/python3 (which a python
+# update would strand). /usr/bin/edge-tts (system_files) is the wrapper every
+# caller names.
+echo "::group:: Vendoring edge-tts for the Azure neural voice"
+dnf5 install -y python3-pip
+python3 -m venv /usr/lib/hurunagus/edge-tts
+/usr/lib/hurunagus/edge-tts/bin/pip install --no-cache-dir --disable-pip-version-check edge-tts
+test -x /usr/lib/hurunagus/edge-tts/bin/edge-tts
+echo "edge-tts: $(/usr/lib/hurunagus/edge-tts/bin/edge-tts --version)"
+echo "::endgroup::"
+
+# speech-dispatcher reads its module list from this file and has no drop-in
+# directory, so the module registration is patched into the packaged file here.
+# The module config itself is owned by omedora-settings
+# (/etc/speech-dispatcher/modules/edge-tts.conf): omedora's rule is that its
+# packages never touch an /etc file another package owns, and speechd.conf is the
+# speech-dispatcher package's.
+echo "::group:: Registering the edge-tts speech-dispatcher module"
+sed -i 's|^AddModule "espeak-ng".*|&\nAddModule "edge"      "sd_generic"  "edge-tts.conf"|' \
+    /etc/speech-dispatcher/speechd.conf
+sed -i 's|^LogLevel .*|&\nDefaultModule "edge"|' /etc/speech-dispatcher/speechd.conf
+grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf
+grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf
+echo "::endgroup::"
 
 # ---------------------------------------------------------------------------
 # Hurunagus system files, SDDM theme, session and first-boot services

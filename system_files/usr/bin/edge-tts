@@ -1,0 +1,5 @@
+#!/bin/sh
+# The image vendors edge-tts in a venv (build_files/build.sh) so `omarchy read`,
+# the speech-dispatcher module and anything else get the same version without a
+# pip install into /usr/lib/python3. This wrapper is what every caller names.
+exec /usr/lib/hurunagus/edge-tts/bin/edge-tts "$@"

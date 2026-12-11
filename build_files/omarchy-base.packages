@@ -169,3 +169,7 @@ zoxide
 
 # Omarchy native network speed test client (binary at /usr/lib/omarchy/speedtest).
 omarchy-speedtest
+
+# `omarchy read` (and speech output) extract page text with html2text before
+# handing it to edge-tts; the venv itself is built in build.sh.
+python3-html2text

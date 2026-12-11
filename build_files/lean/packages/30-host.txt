@@ -62,3 +62,6 @@ cmake
 make
 git
 nodejs22
+
+# `omarchy read` strips page HTML with html2text before speaking it.
+python3-html2text
