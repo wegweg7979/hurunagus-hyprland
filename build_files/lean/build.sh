@@ -214,12 +214,17 @@ phase_base() {
     fi
     # dracut can log a failure and still exit 0, and a size check alone cannot
     # tell an empty initramfs from one missing the splash, so read the archive.
-    if ! lsinitrd "${KERNEL_DIRS[0]}/initramfs.img" | grep -qi plymouth; then
-        printf 'initramfs for %s does not carry plymouth; refusing to ship a boot splash that will not appear\n' \
+    # Assert on the theme's own watermark rather than the word "plymouth": the
+    # libraries match that word while the theme is absent, and this file is
+    # exactly what the payload overrides, so finding it proves the module, the
+    # theme and our watermark all made it in.
+    if ! lsinitrd "${KERNEL_DIRS[0]}/initramfs.img" \
+            | grep -q 'usr/share/plymouth/themes/spinner/watermark.png'; then
+        printf 'initramfs for %s has no spinner theme watermark, so the boot splash would not appear (is plymouth + plymouth-theme-spinner in 00-desktop.txt?)\n' \
             "${KERNEL_VERSION}" >&2
         exit 1
     fi
-    echo "initramfs rebuilt for ${KERNEL_VERSION}: $(stat -c %s "${KERNEL_DIRS[0]}/initramfs.img") bytes, plymouth present"
+    echo "initramfs rebuilt for ${KERNEL_VERSION}: $(stat -c %s "${KERNEL_DIRS[0]}/initramfs.img") bytes, spinner theme and watermark inside"
     echo "::endgroup::"
 
     # One Hyprland login session only.

@@ -190,7 +190,14 @@ portals make it second-class) and `omacontrol` (Hyprland IPC +
   no weekly pin bump and no Secure Boot signing (Fedora's vmlinuz is signed by
   the key shim already trusts). What it keeps is the initramfs rebuild in
   `phase_base` — the plymouth theme arrives after the base built its own, so
-  dropping that block silently loses the boot splash.
+  dropping that block silently loses the boot splash. The first run of this line
+  proved the assertion pays: `fedora-bootc` carries **no plymouth at all**, so
+  the lean box was booting to a black `rhgb` screen with the payload's
+  `plymouthd.conf` and watermark sitting there unused. `plymouth`,
+  `plymouth-theme-spinner` and `plymouth-plugin-two-step` are now named in
+  `00-desktop.txt`, and the assert reads the archive for
+  `themes/spinner/watermark.png` rather than the word "plymouth" (libraries
+  match that word while the theme is missing).
 - **The kernel phases** were once shared with the flagship (`bash /ctx/build.sh
   kernel|sign`); they are gone from this line, and `lean/build.sh` now accepts
   `base|clean` only.

@@ -9,6 +9,19 @@ polkit
 gnome-keyring
 gnome-keyring-pam
 
+# Boot splash. The payload ships /etc/plymouth/plymouthd.conf (Theme=spinner)
+# and its own watermark inside the spinner theme's ImageDir, and dracut's
+# 45plymouth module reads that conf when it builds the initramfs -- but the lean
+# base carries no plymouth at all, so those files were dead payload and the box
+# booted to a black rhgb screen. Three packages, no more:
+#   plymouth                  the daemon and the dracut module
+#   plymouth-theme-spinner    /usr/share/plymouth/themes/spinner (animated frames
+#                             plus the watermark.png our payload overwrites)
+#   plymouth-plugin-two-step  the ModuleName the spinner theme names
+plymouth
+plymouth-theme-spinner
+plymouth-plugin-two-step
+
 # graphics + audio. Hardware decode needs BOTH Intel VA drivers, because the
 # fleet spans two generations and neither driver serves the other's:
 #   libva-intel-media-driver (iHD)  Gen8+  -- Iris Xe (studiobox2), UHD (mini)
