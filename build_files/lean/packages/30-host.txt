@@ -30,11 +30,19 @@ rclone
 #               as var_log_t). One tool, one task.
 #   firewalld   the network config the fleet has always had
 #   avahi       fleetmsg resolves peers over mDNS (avahi-daemon.service)
+#   nss-mdns    the other half of that pair: avahi only answers/publishes, glibc
+#               needs libnss_mdns4_minimal.so.2 before `<name>.local` can appear
+#               in nsswitch.conf's hosts line. With avahi but without this, a
+#               `<name>.local` lookup returns nothing on a lean box while
+#               avahi-daemon sits there "active", and fleetmsg reports every peer
+#               as unreachable / "fleetmsg not installed" -- it reads like a
+#               missing binary. Found on lounge-box 2026-12-11.
 #   lm_sensors  the bar's temperature pill reads libsensors
 #   thermald, intel_lpmd  thermal/power daemons the flagship runs
 power-profiles-daemon
 firewalld
 avahi
+nss-mdns
 lm_sensors
 thermald
 intel-lpmd

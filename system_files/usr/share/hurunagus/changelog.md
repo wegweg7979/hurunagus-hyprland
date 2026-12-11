@@ -23,3 +23,6 @@ one is the machine's account of the same thing, and it cannot be optimistic.
 - **Updates cannot lock themselves out**: `/etc/containers/policy.json` now ships
   in the image. Without it, a rebase to an image that lacks it leaves rpm-ostree
   refusing to import anything, including its own next update.
+- **`<name>.local` resolves on a lean box.** `avahi` was in the list but not
+  `nss-mdns`, so avahi answered other boxes while glibc on this one had no way to
+  ask — every fleet peer looked offline and `fleetmsg` looked uninstalled.
