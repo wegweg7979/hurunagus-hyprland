@@ -76,6 +76,21 @@ google-noto-color-emoji-fonts
 # Adwaita-dark, and Brave plus every GTK3 app draw light against a dark desktop.
 adw-gtk3-theme
 
+# The Settings portal backend. Without it nothing implements
+# org.freedesktop.portal.Settings, so NO sandboxed app ever learns
+# color-scheme=prefer-dark or gtk-theme=adw-gtk3-dark -- measured on lounge-box
+# (lean, 20261211): gdbus Settings.Read fails with UnknownMethod and
+# /usr/share/xdg-desktop-portal/portals has no gtk.portal. Native GTK apps look
+# right (they read dconf/gtk-3.0 directly), but libadwaita (Mission Center) and
+# Electron/Chromium (opencode desktop, Brave) query the portal and fall back to
+# LIGHT Adwaita against a dark desktop -- the "only certain apps are light"
+# report. Every one of its 15 requirements is already on lean (gtk3, glib2,
+# gsettings-desktop-schemas, dbus, xdg-desktop-portal), so this is one 480 KB
+# package; the flagship has carried it all along (gtk.portal + color-scheme=1).
+# It is also the gtk half of hyprland-portals.conf's `default=hyprland;gtk`,
+# which is the FileChooser route when the named picker is missing.
+xdg-desktop-portal-gtk
+
 # Called by Hyprland's own Lua config or the omarchy shell's QML, so each of these
 # is the engine behind a feature on screen -- found by walking every command the
 # scripts reference and asking which were missing from a booted lean box:
