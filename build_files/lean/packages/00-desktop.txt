@@ -144,6 +144,12 @@ NetworkManager-bluetooth
 iw
 iwlwifi-mvm-firmware
 realtek-firmware
+# wireless-regdb ships /lib/firmware/regulatory.db. Without it the boot logs
+# "regulatory: Direct firmware load for regulatory.db failed with error -2" and the
+# stack stays on the world regulatory domain — 5 GHz and 6 GHz shrink to the
+# globally-safe subset on radios (AX210/AX101) whose whole point is 6E. Another
+# base-main leftover: nothing here pulled it, and the flagship has it.
+wireless-regdb
 # Bluetooth on BOTH Intel boxes is fed from this package (studiobox2 AX210 BT,
 # mini AX201 BT: /lib/firmware/intel/ibt-*), and the base does not carry it.
 iwlbluetooth-firmware
