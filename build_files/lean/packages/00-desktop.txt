@@ -6,6 +6,10 @@ sddm
 sddm-wayland-generic
 xorg-x11-server-Xwayland
 polkit
+# dbus-monitor lives in dbus-tools, not dbus: omarchy-system-sleep-monitor execs it
+# directly (respawn-looped on the first lean boot) and the shell's
+# Commons/InputMethodState.qml watches it for the IME pill. base-main carried it.
+dbus-tools
 gnome-keyring
 gnome-keyring-pam
 
@@ -129,6 +133,14 @@ pulseaudio-utils
 # and cutting more firmware than necessary buys nothing); the Mac's Broadcom
 # Bluetooth (05ac:8289) is covered by linux-firmware itself.
 NetworkManager
+# The wifi PLUGIN is a separate package, and base-main is what silently provided
+# it before this line existed. Without it NM starts, sees wlan0, and gives up:
+#   manager: (wlp4s0): 'wifi' plugin not available; creating generic device
+# -- i.e. a box with no network at all while the driver and firmware are fine.
+# It Requires (wpa_supplicant >= 1.1 or iwd), so this one line covers both.
+NetworkManager-wifi
+# BT tethering/PAN; same class of base-main inheritance, flagship parity.
+NetworkManager-bluetooth
 iw
 iwlwifi-mvm-firmware
 realtek-firmware
@@ -136,6 +148,16 @@ realtek-firmware
 # mini AX201 BT: /lib/firmware/intel/ibt-*), and the base does not carry it.
 iwlbluetooth-firmware
 bluez
+# bluez alone gives the daemon and bluetoothctl, nothing else. Two partners the
+# flagship (build_files/omarchy-base.packages) names explicitly:
+#   bluez-tools   bt-agent -- omarchy's own default/systemd/bt-agent.service is the
+#                 pairing agent; without the binary the unit fails to exec and
+#                 restart-loops (observed: 24 restarts in 50 s, no pairing UI)
+#   bluez-obexd   obexd -- the OBEX file-transfer server for the phone
+# There is no bluez-plugins package in F45 (the plugins ship inside bluez here);
+# the flagship's bluez-cups is printing, which this line drops on purpose.
+bluez-tools
+bluez-obexd
 
 # phone: paired iPhone, SMS and file send, and Bluetooth media keys via
 # mpris-proxy. 70 packages / 186 MB -- the single biggest optional feature here.
