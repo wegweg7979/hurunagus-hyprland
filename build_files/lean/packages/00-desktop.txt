@@ -141,6 +141,13 @@ NetworkManager
 NetworkManager-wifi
 # BT tethering/PAN; same class of base-main inheritance, flagship parity.
 NetworkManager-bluetooth
+# Turns NM's connectivity check ON (310 bytes of conf, no deps). Without it
+# `nmcli general status` reads CONNECTIVITY unknown instead of full, and omarchy's
+# network panel branches on that value -- Portal -> "needs login", Limited ->
+# restricted icon -- while default/hypr/apps/captive-portal.lua only opens the
+# floating sign-in window when NM reports a portal. So this is the hotel/cafe
+# Wi-Fi feature, not decoration.
+NetworkManager-config-connectivity-fedora
 iw
 iwlwifi-mvm-firmware
 realtek-firmware
