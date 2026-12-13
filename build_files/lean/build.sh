@@ -286,6 +286,20 @@ phase_base() {
     enable_unit thermald.service
     enable_unit intel_lpmd.service
     enable_unit podman.socket
+    # network-online.target is a PASSIVE target: nothing activates it unless some
+    # unit Wants it, and only then does its Wants=NetworkManager-wait-online run —
+    # which is what finally marks it active. The flagship gets that pull from
+    # flatpak-system-install.service (Wants=network-online.target), and this line
+    # disables that unit on purpose. Consequence observed on the first lean boots:
+    # the user-scope podman-user-wait-network-online.service (quadlet units depend
+    # on it, e.g. frigate.container) polls `systemctl is-active network-online.target`
+    # and died with result=timeout after 90 s, delaying the container and leaving a
+    # failed unit in every session. add-wants adds the pull WITHOUT ordering, so the
+    # boot does not block waiting for a connection.
+    enable_unit NetworkManager-wait-online.service
+    install -d /etc/systemd/system/multi-user.target.wants
+    ln -sfn /usr/lib/systemd/system/network-online.target \
+        /etc/systemd/system/multi-user.target.wants/network-online.target
     enable_unit virtqemud.socket
     enable_unit virtnetworkd.socket
     enable_unit btrfsmaintenance-refresh.path
