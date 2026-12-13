@@ -1,5 +1,12 @@
-# Hyprland / wayland session
+# Hyprland session
 hyprland-no-session
+# Floating-window titlebars (hyprbars fork) from the omedora COPR — the flagship
+# pulls it (build_files/fedora.toml) and hyprland.lua's `hl.config({ plugin = {
+# hyprbars = ... } })` is evaluated unconditionally, so without the plugin every
+# login greets you with Hyprland's red error overlay:
+#     unknown config key: plugin.hyprbars.enabled
+# Requires hyprland-no-session = <exact EVR>, which this line already pins.
+omarchy-hyprland-titlebars
 quickshell
 uwsm
 sddm
