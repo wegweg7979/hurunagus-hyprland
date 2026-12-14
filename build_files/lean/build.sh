@@ -304,6 +304,27 @@ phase_base() {
     enable_unit virtnetworkd.socket
     enable_unit btrfsmaintenance-refresh.path
     enable_unit btrfs-scrub.timer
+    # The base image ships /usr/lib/systemd/system-preset/86-bootc-standard.preset
+    # ("enable automatic updates by default"), so bootc-fetch-apply-updates.timer
+    # is on before this script runs -- and the unit it activates is
+    # `bootc upgrade --apply`, which reboots the box itself 1-3 h after a new
+    # image appears (timer: OnBootSec=1h, OnUnitInactiveSec=8h,
+    # RandomizedDelaySec=2h). On a daily driver that is an unattended restart in
+    # the middle of work; the rpm owns both the unit and that ExecStart, so the
+    # only place to change it is a drop-in. Dropping --apply keeps the useful
+    # half (image pulled and queued, visible as `staged`) and leaves the reboot
+    # to ostree-finalize-staged.service at the next shutdown the user asks for.
+    # Flip this to `systemctl disable bootc-fetch-apply-updates.timer` instead if
+    # the line should never touch the registry on its own.
+    if systemctl cat bootc-fetch-apply-updates.service >/dev/null 2>&1; then
+        install -d /usr/lib/systemd/system/bootc-fetch-apply-updates.service.d
+        cat > /usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/10-no-auto-reboot.conf <<'EOF'
+# hurunagus-hyprland:lean -- stage updates, never reboot unattended.
+[Service]
+ExecStart=
+ExecStart=/usr/bin/bootc upgrade --quiet
+EOF
+    fi
     # libvirt's default NAT network, baked from the RPM's own XML (the RPM's
     # %post cannot run virsh inside the build container).
     if [[ -f /usr/share/libvirt/networks/default.xml ]]; then

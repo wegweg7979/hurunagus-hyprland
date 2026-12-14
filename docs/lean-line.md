@@ -118,6 +118,20 @@ named explicitly instead — `iwlwifi-mvm-firmware` (studiobox2 AX210, mini's AX
 (mini's RTL8812BU dongle), `brcmfmac-firmware` (MacBook Pro's Broadcom) — because
 with weak deps off, iwlwifi does not come from the base at all.
 
+**The base's unattended reboot is gone too.** `quay.io/fedora/fedora-bootc` ships
+`/usr/lib/systemd/system-preset/86-bootc-standard.preset` (`enable
+bootc-fetch-apply-updates.timer`) — no rpm owns either preset file, so it is base
+image content, and it makes the `bootc` rpm's own service (`ExecStart=/usr/bin/bootc
+upgrade --apply --quiet`) pull a new image and **reboot the box 1-3 h later on its
+own** (`OnBootSec=1h`, `OnUnitInactiveSec=8h`, `RandomizedDelaySec=2h`). Observed
+on lounge-box on 2026-12-13: two lean builds published → two self-reboots
+(19:23:49, 21:26:57) with nobody asking. `build_files/lean/build.sh` therefore drops
+a `bootc-fetch-apply-updates.service.d/10-no-auto-reboot.conf` that clears
+`ExecStart` and re-runs `bootc upgrade --quiet`: the image is still pulled and
+queued (visible as `staged`), and `ostree-finalize-staged.service` applies it at the
+next shutdown or reboot the user asks for. Masks/`systemctl disable` of the timer
+would be the alternative if the line should never touch the registry unattended.
+
 ## Two facts worth keeping
 
 **Weak deps cost 705 MB — but only some of it is weak deps.** That number came
