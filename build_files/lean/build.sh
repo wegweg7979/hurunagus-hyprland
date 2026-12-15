@@ -66,6 +66,21 @@ phase_base() {
     install_manifest "${LEAN_DIR}/packages/00-desktop.txt"
     install_manifest "${LEAN_DIR}/packages/10-omarchy.txt"
 
+    echo "::group:: Moving the Qt stack to the current Fedora release"
+    # Qt's PRIVATE API symbols are versioned per MINOR release ("Qt_6.11_PRIVATE_API")
+    # and QML apps link them -- every app in the app COPRs included. The base image
+    # ships a fixed snapshot (Qt 6.11.2 from `fedora`) while Fedora's `updates` has
+    # moved to 6.12.1, so an app built in COPR today requires Qt_6.12 and cannot
+    # install beside 6.11 -- and dnf does NOT fail, it settles for the newest build
+    # that still fits. Measured: `dnf5 install huruwave` pulled huruwave 0.2.3 while
+    # 0.4.2 existed in the repo. Upgrading the Qt cluster here -- after the shell is
+    # in, before the apps -- is what keeps the image at the versions the COPRs build.
+    # --skip-unavailable because the globs must not be fatal where a package is not
+    # installed at this point in the build.
+    dnf5 -y --refresh upgrade 'qt6*' 'kf6*' 'kde*' quickshell --skip-unavailable
+    rpm -q --qf '  %{NAME} %{VERSION}-%{RELEASE}\n' qt6-qtbase qt6-qtdeclarative quickshell
+    echo "::endgroup::"
+
     echo "::group:: Enabling the app COPRs"
     mapfile -t app_pkgs < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "${LEAN_DIR}/packages/20-apps.txt")
     # The COPR list is the package list: one project per app, same name.
