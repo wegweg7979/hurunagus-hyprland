@@ -173,3 +173,11 @@ omarchy-speedtest
 # `omarchy read` (and speech output) extract page text with html2text before
 # handing it to edge-tts; the venv itself is built in build.sh.
 python3-html2text
+
+# The speech CLIENT, not just the daemon. speech-dispatcher-utils owns
+# /usr/bin/spd-say, which is what `fleetmsg send -u` (and any script that reads a
+# page aloud) calls. orca requires speech-dispatcher, but nothing REQUIRES this
+# package — measured: it arrives on the flagship only as a weak dependency, so a
+# change there would take the fleet's voice away silently. The lean line names it
+# for the same reason it is not implied there at all.
+speech-dispatcher-utils

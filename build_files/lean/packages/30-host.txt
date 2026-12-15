@@ -68,5 +68,12 @@ python3-html2text
 
 # Speech output. `omarchy read` talks to edge-tts directly, but spd-say and
 # `fleetmsg send -u` go through speech-dispatcher, whose generic module is what
-# carries the Azure voice. On the flagship orca is what pulls this in.
+# carries the Azure voice.
 speech-dispatcher
+# ...and the CLIENT, which is a different package: speech-dispatcher-utils owns
+# /usr/bin/spd-say. The daemon alone is a voice nobody can reach — measured on
+# the first lean box, which was silent from the moment it booted: fleetmsg's
+# urgent pages called a program that was not installed, with its output on
+# /dev/null, so nothing anywhere said why. espeak-ng (a dependency of
+# speech-dispatcher) was the only speaker left.
+speech-dispatcher-utils
