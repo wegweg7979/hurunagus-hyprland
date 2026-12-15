@@ -181,3 +181,8 @@ python3-html2text
 # change there would take the fleet's voice away silently. The lean line names it
 # for the same reason it is not implied there at all.
 speech-dispatcher-utils
+
+# Media keys and the bar's now-playing row both go through playerctl, and the
+# capability gate caught it missing HERE (lean had it named, the flagship did not
+# — the drift runs both ways). Found by run 49594479679.
+playerctl
