@@ -9,6 +9,17 @@
 #
 # Rules: one line per feature a user notices when it is gone; name the binary the
 # feature actually calls, not its package; keep it short enough to read.
+#
+# Decided 2026-12-15, when lean became the target line rather than the stripped
+# variant — NOT offered, on purpose, so nobody re-adds them for parity's sake:
+#   • firmware for hardware the fleet does not have (atheros, iwlegacy, b43, broadcom)
+#   • the CUPS/printing stack (no printer is configured; `lpstat` is empty)
+#   • the GNOME block (gnome-control-center, gnome-disk-utility, orca, …) — a
+#     Hyprland box uses none of it, and orca is what dragged speech-dispatcher in
+#     on the flagship while lean had to name it
+#   • language font packs beyond what is already installed: 348 fonts resolve
+#     (Liberation Sans, Noto Color Emoji, mono), and he reads English
+# What lean must keep is everything in this file plus the packages that satisfy it.
 brightness-external	ddcutil	omarchy-brightness-display hands external monitors to omarchy-brightness-display-ddc
 brightness-internal	brightnessctl	omarchy-brightness-display and omarchy-hw-display read the kernel backlight
 speech	spd-say	fleetmsg send -u, and anything that reads a page aloud
