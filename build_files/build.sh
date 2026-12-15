@@ -1269,7 +1269,7 @@ case "$PHASE" in
     phase_base
     # Same gate on the flagship: capabilities.tsv is the one list both lines
     # answer to, so a feature added here cannot land there without its backend.
-    bash /ctx/build_files/check-capabilities.sh /ctx/build_files/capabilities.tsv
+    bash /ctx/check-capabilities.sh
     ;;
   kernel) phase_kernel ;;
   sign) phase_sign ;;

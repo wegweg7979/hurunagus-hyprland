@@ -366,7 +366,7 @@ case "${PHASE}" in
         # Last step of the image: the payload is in, so prove every feature in
         # capabilities.tsv can actually run its backend. A wrapper without its
         # tool fails here instead of failing silently on somebody's box.
-        bash /ctx/build_files/check-capabilities.sh /ctx/build_files/capabilities.tsv
+        bash /ctx/check-capabilities.sh
         ;;
     clean)
         # Runs LAST. /run/dnf and the /var caches are recreated by every dnf

@@ -7,8 +7,12 @@
 # turns that into a build failure, with the feature and the reason in the log.
 #
 # Usage: bash check-capabilities.sh [/capabilities.tsv]
+# The list defaults to the one beside this script, so a caller never has to know
+# where the build context got mounted (it is /ctx in a RUN, / in the image — the
+# first two versions of this gate failed the build on exactly that).
 set -u
-list=${1:-/capabilities.tsv}
+here=$(cd "$(dirname "$0")" && pwd)
+list=${1:-$here/capabilities.tsv}
 [[ -r $list ]] || { echo "check-capabilities: cannot read $list" >&2; exit 1; }
 
 missing=()
