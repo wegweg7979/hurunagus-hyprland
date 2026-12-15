@@ -86,17 +86,22 @@ phase_base() {
     # old minor -- quickshell 0.3.2 -> 0.2.1 from Fedora, the shell regressed, and the
     # build went green and published it. Qt follows the apps when they install fresh;
     # this asserts the result and refuses to publish either failure.
-    qt_minor="$(rpm -q --qf '%{VERSION}' qt6-qtbase 2>/dev/null | cut -d. -f1-2)"
-    echo "  qt6-qtbase $(rpm -q --qf '%{VERSION}-%{RELEASE}' qt6-qtbase), quickshell $(rpm -q --qf '%{VERSION}' quickshell)"
+    # Every substitution below ends in `|| true`: this script runs under `set -euo
+    # pipefail`, and a `grep` that matches nothing exits 1 -- on an ASSIGNMENT that
+    # aborts the whole build with no error line at all. Measured on the flagship
+    # (same flag set): the first version of this check killed a run mutely.
+    qt_minor="$(rpm -q --qf '%{VERSION}' qt6-qtbase 2>/dev/null | cut -d. -f1-2 || true)"
+    installed_shell="$(rpm -q --qf '%{VERSION}' quickshell 2>/dev/null || true)"
+    echo "  qt6-qtbase $(rpm -q --qf '%{VERSION}-%{RELEASE}' qt6-qtbase 2>/dev/null || true), quickshell ${installed_shell}"
     mismatched=()
     while read -r pkg_name; do
-        needed="$(rpm -qR "${pkg_name}" 2>/dev/null | grep -oE 'Qt_6\.[0-9]+_PRIVATE_API' | sort -u | head -1)"
+        [ -n "${pkg_name}" ] || continue
+        needed="$(rpm -qR "${pkg_name}" 2>/dev/null | grep -oE 'Qt_6\.[0-9]+_PRIVATE_API' | sort -u | head -1 || true)"
         if [ -n "${needed}" ] && [ "${needed}" != "Qt_${qt_minor}_PRIVATE_API" ]; then
             mismatched+=("${pkg_name}: needs ${needed}, image carries Qt ${qt_minor}")
         fi
-    done < <(rpm -qa --qf '%{NAME}\n')
-    newest_shell="$(dnf5 -q repoquery --available --latest-limit=1 --qf '%{VERSION}' quickshell 2>/dev/null | head -1)"
-    installed_shell="$(rpm -q --qf '%{VERSION}' quickshell 2>/dev/null)"
+    done < <(rpm -qa --qf '%{NAME}\n' || true)
+    newest_shell="$(dnf5 -q repoquery --available --latest-limit=1 --qf '%{VERSION}' quickshell 2>/dev/null | head -1 || true)"
     stale_shell=0
     if [ -n "${newest_shell}" ] && [ "${newest_shell}" != "${installed_shell}" ]; then stale_shell=1; fi
     if [ "${#mismatched[@]}" -gt 0 ] || [ "${stale_shell}" = "1" ]; then
