@@ -73,6 +73,14 @@ ripgrep
 fd-find
 playerctl
 brightnessctl
+# The other half of the brightness pair: brightnessctl dims the built-in panel
+# through the kernel backlight, and NOTHING dims an external monitor without
+# ddcutil — `omarchy-brightness-display` hands external outputs to
+# `omarchy-brightness-display-ddc`, which dies on a missing ddcutil and exits 1,
+# so the keys do nothing at all and no log says why. The package also carries
+# 60-ddcp-i2c.rules, which is what gives the seated user the ACL on /dev/i2c-*;
+# without it the devices stay root-only even if some other tool is installed.
+ddcutil
 wl-clipboard
 grim
 slurp
