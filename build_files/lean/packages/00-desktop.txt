@@ -81,6 +81,12 @@ brightnessctl
 # 60-ddcp-i2c.rules, which is what gives the seated user the ACL on /dev/i2c-*;
 # without it the devices stay root-only even if some other tool is installed.
 ddcutil
+# Video thumbnails: the payload calls it in the image picker
+# (shell/plugins/image-picker/list.sh) and for the lock screen's video poster
+# (shell/plugins/lock/poster.sh), and the package also drops
+# ffmpegthumbnailer.thumbnailer so file dialogs preview a video. Without it a
+# video is a grey rectangle in all three places.
+ffmpegthumbnailer
 wl-clipboard
 grim
 slurp

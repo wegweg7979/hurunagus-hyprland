@@ -20,6 +20,18 @@
 #   • language font packs beyond what is already installed: 348 fonts resolve
 #     (Liberation Sans, Noto Color Emoji, mono), and he reads English
 # What lean must keep is everything in this file plus the packages that satisfy it.
+#
+# Asked and answered 2026-12-15 (Dan's own calls, not parity): NOT wanted —
+# omacalc, omasnap, monologue, hype, imv, lazygit, bc, the fprintd family (no
+# fingerprint reader in the fleet), dotnet, gem/bundle, libcamera (no camera on
+# these boxes), pamu2fcfg (no FIDO2 key), ghostscript (dev-font only),
+# fakeroot + fusermount (install-time helpers, not runtime), plocate/locate
+# (the only hit was the word "locate" in a comment) and herdr (a separate agent
+# terminal; omarchy-theme-set mirrors to it in the background with output to a
+# log, so its absence cannot break a theme change).
+# ffmpegthumbnailer is the one YES: image picker, lock-screen video poster and
+# video thumbnails in file dialogs all go through it.
+video-thumbnails	ffmpegthumbnailer	image picker, lock poster, ffmpegthumbnailer.thumbnailer for file dialogs
 brightness-external	ddcutil	omarchy-brightness-display hands external monitors to omarchy-brightness-display-ddc
 brightness-internal	brightnessctl	omarchy-brightness-display and omarchy-hw-display read the kernel backlight
 speech	spd-say	fleetmsg send -u, and anything that reads a page aloud
