@@ -66,21 +66,6 @@ phase_base() {
     install_manifest "${LEAN_DIR}/packages/00-desktop.txt"
     install_manifest "${LEAN_DIR}/packages/10-omarchy.txt"
 
-    echo "::group:: Moving the Qt stack to the current Fedora release"
-    # Qt's PRIVATE API symbols are versioned per MINOR release ("Qt_6.11_PRIVATE_API")
-    # and QML apps link them -- every app in the app COPRs included. The base image
-    # ships a fixed snapshot (Qt 6.11.2 from `fedora`) while Fedora's `updates` has
-    # moved to 6.12.1, so an app built in COPR today requires Qt_6.12 and cannot
-    # install beside 6.11 -- and dnf does NOT fail, it settles for the newest build
-    # that still fits. Measured: `dnf5 install huruwave` pulled huruwave 0.2.3 while
-    # 0.4.2 existed in the repo. Upgrading the Qt cluster here -- after the shell is
-    # in, before the apps -- is what keeps the image at the versions the COPRs build.
-    # --skip-unavailable because the globs must not be fatal where a package is not
-    # installed at this point in the build.
-    dnf5 -y --refresh upgrade 'qt6*' 'kf6*' 'kde*' quickshell --skip-unavailable
-    rpm -q --qf '  %{NAME} %{VERSION}-%{RELEASE}\n' qt6-qtbase qt6-qtdeclarative quickshell
-    echo "::endgroup::"
-
     echo "::group:: Enabling the app COPRs"
     mapfile -t app_pkgs < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "${LEAN_DIR}/packages/20-apps.txt")
     # The COPR list is the package list: one project per app, same name.
@@ -90,6 +75,40 @@ phase_base() {
     done
     echo "::endgroup::"
     install_manifest "${LEAN_DIR}/packages/20-apps.txt"
+
+    echo "::group:: Checking the Qt stack against the apps' private API"
+    # QML apps link Qt's PRIVATE API, whose symbols are versioned per MINOR release,
+    # so an app built in COPR against a newer Qt cannot install beside an older one
+    # -- and dnf does not fail, it silently settles for the newest build that still
+    # fits (measured: THIS line shipped huruwave 0.2.3 while 0.4.2 was published).
+    # Forcing a Qt upgrade here instead is worse than checking, and that is measured
+    # too: dnf answered a forced move by DOWNGRADING whatever was still linked to the
+    # old minor -- quickshell 0.3.2 -> 0.2.1 from Fedora, the shell regressed, and the
+    # build went green and published it. Qt follows the apps when they install fresh;
+    # this asserts the result and refuses to publish either failure.
+    qt_minor="$(rpm -q --qf '%{VERSION}' qt6-qtbase 2>/dev/null | cut -d. -f1-2)"
+    echo "  qt6-qtbase $(rpm -q --qf '%{VERSION}-%{RELEASE}' qt6-qtbase), quickshell $(rpm -q --qf '%{VERSION}' quickshell)"
+    mismatched=()
+    while read -r pkg_name; do
+        needed="$(rpm -qR "${pkg_name}" 2>/dev/null | grep -oE 'Qt_6\.[0-9]+_PRIVATE_API' | sort -u | head -1)"
+        if [ -n "${needed}" ] && [ "${needed}" != "Qt_${qt_minor}_PRIVATE_API" ]; then
+            mismatched+=("${pkg_name}: needs ${needed}, image carries Qt ${qt_minor}")
+        fi
+    done < <(rpm -qa --qf '%{NAME}\n')
+    newest_shell="$(dnf5 -q repoquery --available --latest-limit=1 --qf '%{VERSION}' quickshell 2>/dev/null | head -1)"
+    installed_shell="$(rpm -q --qf '%{VERSION}' quickshell 2>/dev/null)"
+    stale_shell=0
+    if [ -n "${newest_shell}" ] && [ "${newest_shell}" != "${installed_shell}" ]; then stale_shell=1; fi
+    if [ "${#mismatched[@]}" -gt 0 ] || [ "${stale_shell}" = "1" ]; then
+        echo "::error::refusing to publish: Qt private-API mismatch, or a stale desktop shell"
+        if [ "${#mismatched[@]}" -gt 0 ]; then printf '  %s\n' "${mismatched[@]}"; fi
+        if [ "${stale_shell}" = "1" ]; then
+            echo "  quickshell installed ${installed_shell}, newest published ${newest_shell}"
+        fi
+        exit 1
+    fi
+    echo "::endgroup::"
+
     for app in airgraph huruwave hurutube huru-calendar icloud-for-omarchy hyprglaze \
                flea radio-atlas omacontrol hurureplay hururebase huru-cam; do
         dnf5 -y copr disable "wegweg7979/${app}"
