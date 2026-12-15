@@ -32,6 +32,7 @@
 # ffmpegthumbnailer is the one YES: image picker, lock-screen video poster and
 # video thumbnails in file dialogs all go through it.
 video-thumbnails	ffmpegthumbnailer	image picker, lock poster, ffmpegthumbnailer.thumbnailer for file dialogs
+camera	cam	omarchy-camera-guard/relay/tuning and omarchy-capture-webcam-list (77 call sites) use libcamera's cam
 brightness-external	ddcutil	omarchy-brightness-display hands external monitors to omarchy-brightness-display-ddc
 brightness-internal	brightnessctl	omarchy-brightness-display and omarchy-hw-display read the kernel backlight
 speech	spd-say	fleetmsg send -u, and anything that reads a page aloud

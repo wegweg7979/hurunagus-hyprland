@@ -77,3 +77,21 @@ speech-dispatcher
 # /dev/null, so nothing anywhere said why. espeak-ng (a dependency of
 # speech-dispatcher) was the only speaker left.
 speech-dispatcher-utils
+
+# Cameras. Every omarchy-camera-* script drives a camera through libcamera, and
+# 77 of those call sites are the `cam` binary itself (libcamera-tools) — without
+# these the guard, the relay, the tuning panel and `omarchy-capture-webcam-list`
+# all fail the moment a camera is plugged in. libcamera-ipa is the per-sensor
+# tuning data (no camera works without it), libcamera-gstreamer + pipewire-gstreamer
+# are the relay's pipeline, pipewire-plugin-libcamera is how an app sees the
+# camera as a PipeWire node, and v4l-utils is v4l2-ctl for UVC controls.
+# NOTE the MacBook Pro 11,1's FaceTime camera is a Broadcom 14e4:1570 and needs
+# the out-of-tree facetimehd driver, not libcamera — that stays the mac's
+# standing exception alongside its Wi-Fi.
+libcamera
+libcamera-ipa
+libcamera-tools
+libcamera-gstreamer
+pipewire-gstreamer
+pipewire-plugin-libcamera
+v4l-utils
