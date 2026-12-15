@@ -1,0 +1,25 @@
+# feature<TAB>binary<TAB>why it is here
+#
+# Checked by build_files/check-capabilities.sh at the end of every image build,
+# on BOTH lines. The lesson behind this file: the payload ships a wrapper, the
+# wrapper's backend comes from a package, and when the package is missing the
+# wrapper exits 1 and nothing says why. Three of those landed in one week —
+# spd-say (fleetmsg -u silently mute on lean), ddcutil (brightness keys dead on
+# an external monitor), and the lean line itself not being rebuilt on push.
+#
+# Rules: one line per feature a user notices when it is gone; name the binary the
+# feature actually calls, not its package; keep it short enough to read.
+brightness-external	ddcutil	omarchy-brightness-display hands external monitors to omarchy-brightness-display-ddc
+brightness-internal	brightnessctl	omarchy-brightness-display and omarchy-hw-display read the kernel backlight
+speech	spd-say	fleetmsg send -u, and anything that reads a page aloud
+media-keys	playerctl	bar media widget, keyboard media keys
+screenshot	grim	omarchy-cmd-screenshot
+region-select	slurp	omarchy-cmd-screenshot --region
+clipboard	wl-copy	omarchy-cmd-clipboard, every copy keybind
+audio	wpctl	bar volume and omarchy-sound-*
+network	nmcli	omarchy-hw-network, the network panel
+bluetooth	bluetoothctl	omarchy-hw-bluetooth
+notifications	notify-send	every popup, fleetmsg included
+open-with	xdg-open	fleetmsg attachments, omarchy-cmd-open
+launch-desktop	gtk-launch	omarchy-cmd-launch
+json	jq	every omarchy-* wrapper parses hyprctl output with it

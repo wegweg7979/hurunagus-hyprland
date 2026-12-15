@@ -363,6 +363,10 @@ EOF
 case "${PHASE}" in
     base)
         phase_base
+        # Last step of the image: the payload is in, so prove every feature in
+        # capabilities.tsv can actually run its backend. A wrapper without its
+        # tool fails here instead of failing silently on somebody's box.
+        bash /check-capabilities.sh /capabilities.tsv
         ;;
     clean)
         # Runs LAST. /run/dnf and the /var caches are recreated by every dnf

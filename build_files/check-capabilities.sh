@@ -1,0 +1,29 @@
+#!/bin/bash
+# Fail the image build when a feature's backend did not make it in.
+#
+# The payload (wrappers, shell plugins, keybinds) ships with the image; the tools
+# those wrappers call come from packages. A missing package does not fail
+# anything — the wrapper exits 1 on a user's box and the key does nothing. This
+# turns that into a build failure, with the feature and the reason in the log.
+#
+# Usage: bash check-capabilities.sh [/capabilities.tsv]
+set -u
+list=${1:-/capabilities.tsv}
+[[ -r $list ]] || { echo "check-capabilities: cannot read $list" >&2; exit 1; }
+
+missing=()
+while IFS=$'\t' read -r feature binary why; do
+    [[ -z ${feature:-} || ${feature:0:1} == '#' ]] && continue
+    [[ -z ${binary:-} ]] && continue
+    command -v "$binary" >/dev/null 2>&1 && continue
+    missing+=("${feature}: needs ${binary} -- ${why:-no reason given}")
+done < "$list"
+
+if (( ${#missing[@]} )); then
+    echo "::error::${#missing[@]} capability/capabilities missing from this image" >&2
+    printf '  %s\n' "${missing[@]}" >&2
+    printf 'Add the package that owns the binary to build_files/lean/packages/*.txt\n' >&2
+    printf 'and to build_files/omarchy-base.packages, then rebuild.\n' >&2
+    exit 1
+fi
+echo "check-capabilities: all $(grep -cvE '^#|^$' "$list") features have their backend"

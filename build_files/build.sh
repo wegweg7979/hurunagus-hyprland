@@ -1265,7 +1265,12 @@ echo "::endgroup::"
 }
 
 case "$PHASE" in
-  base) phase_base ;;
+  base)
+    phase_base
+    # Same gate on the flagship: capabilities.tsv is the one list both lines
+    # answer to, so a feature added here cannot land there without its backend.
+    bash /check-capabilities.sh /capabilities.tsv
+    ;;
   kernel) phase_kernel ;;
   sign) phase_sign ;;
   fresh) phase_fresh ;;
