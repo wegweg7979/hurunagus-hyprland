@@ -21,6 +21,15 @@ flatpak
 # iCloudDrive) -- 115 MB and a used feature, so it is named, not inferred.
 rclone
 
+# Private remote access: tailscaled gives the box a tailnet-only HTTPS address
+# (Tailscale Serve) so the Hermes Mobile app, the browser Webapp and Hermes
+# Desktop reach this gateway from anywhere with no router port open. The
+# flagship line picks it up by ACCIDENT as a weak dependency (nothing Requires
+# it: `rpm -q --whatrequires tailscale` is empty there); lean has to name it.
+# Paired with `enable_unit tailscaled.service` in build.sh -- the rpm alone
+# ships the service disabled, which reads as installed and does nothing.
+tailscale
+
 # host plumbing the VM test proved is needed, not optional:
 #   power-profiles-daemon  org.freedesktop.UPower.PowerProfiles + powerprofilesctl,
 #               which is exactly what the bar's power-profile widget calls. Its

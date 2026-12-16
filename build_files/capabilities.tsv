@@ -47,3 +47,4 @@ notifications	notify-send	every popup, fleetmsg included
 open-with	xdg-open	fleetmsg attachments, omarchy-cmd-open
 launch-desktop	gtk-launch	omarchy-cmd-launch
 json	jq	every omarchy-* wrapper parses hyprctl output with it
+remote-access	tailscale	Hermes Mobile, the browser Webapp and Hermes Desktop reach this gateway over Tailscale Serve (tailscaled is the node agent behind the tailnet URL)

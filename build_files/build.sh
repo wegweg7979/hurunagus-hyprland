@@ -246,6 +246,17 @@ EXTRA_PACKAGES=(
     cava
     rclone
     alsa-lib
+    # Tailscale: the node agent that gives this box a private HTTPS address for
+    # the Hermes Mobile app (and the browser Webapp / Hermes Desktop from
+    # anywhere on the tailnet) without opening a single router port. On this
+    # line it already arrives by accident -- `rpm -q --whatrequires tailscale`
+    # in the published image is EMPTY and dnf5 reports its reason as "Weak
+    # Dependency" (a Recommends pulled it), so any base churn can drop it with
+    # no error. Named here so it is intentional. The other half is the
+    # `enable_unit tailscaled.service` in the services group below: the
+    # published image shipped the rpm with tailscaled DISABLED, which looks
+    # installed and answers nothing.
+    tailscale
 )
 
 # Ephemeral COPRs: installed as a single batched transaction. Enabled just for
@@ -712,6 +723,15 @@ enable_unit avahi-daemon.service
 enable_unit systemd-oomd.service
 enable_unit podman.socket
 enable_unit docker.socket
+# tailscaled: the node agent behind the Hermes Mobile app. Fedora's package
+# installs it and leaves the service DISABLED (verified: systemctl is-enabled
+# tailscaled.service in the published flagship image says "disabled", and lean
+# did not carry the rpm at all), and package-preset enablement does not fire
+# inside the build container -- the same trap as sshd above. Enabling it is what
+# makes `tailscale up` a one-time per-host step: an unconfigured tailscaled
+# idles at boot without touching routes, DNS or the firewall, so a box that
+# never joins a tailnet is unaffected.
+enable_unit tailscaled.service
 
 # Virtualisation: libvirt's daemons are socket-activated, and Fedora's
 # 90-default.preset only enables them by way of `systemctl preset` during

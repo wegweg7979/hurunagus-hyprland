@@ -325,6 +325,11 @@ phase_base() {
     enable_unit thermald.service
     enable_unit intel_lpmd.service
     enable_unit podman.socket
+    # tailscaled: the node agent behind the Hermes Mobile app / tailnet-only
+    # HTTPS access. Fedora ships the unit disabled and package presets do not
+    # fire in the build container (same as sshd above); an unconfigured daemon
+    # idles at boot without touching routes, DNS or the firewall.
+    enable_unit tailscaled.service
     # network-online.target is a PASSIVE target: nothing activates it unless some
     # unit Wants it, and only then does its Wants=NetworkManager-wait-online run —
     # which is what finally marks it active. The flagship gets that pull from
