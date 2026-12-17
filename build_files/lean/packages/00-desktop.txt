@@ -87,9 +87,23 @@ ddcutil
 # ffmpegthumbnailer.thumbnailer so file dialogs preview a video. Without it a
 # video is a grey rectangle in all three places.
 ffmpegthumbnailer
+# Image and PDF thumbnails for flea (and anything else that reads XDG
+# .thumbnailer entries). flea never decodes a thumbnail itself: it matches the
+# file's MIME type against /usr/share/thumbnailers/*.thumbnailer, and lean ships
+# only ffmpegthumbnailer's (video) and libheif's (heif, whose heif-thumbnailer
+# binary is not installed here) — so every photo and PDF was blank. glycin-loaders
+# is already on lean; these two packages add the entries and the programs they
+# TryExec: glycin-thumbnailer for images, evince-thumbnailer for PDFs (the
+# flagship gets the latter via evince in omarchy-base.packages).
+glycin-thumbnailer
+evince-thumbnailer
 wl-clipboard
 grim
 slurp
+# 4.5's screenshot + annotation overlay (omedora COPR). omarchy-capture-screenshot
+# and omarchy-clipboard-open both end in `exec omasnap`, so without it PRINT is
+# dead on lean with nothing logged. grim/slurp above are the pre-4.5 path only.
+omasnap
 libnotify
 upower
 btop
