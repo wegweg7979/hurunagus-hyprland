@@ -1,0 +1,45 @@
+---
+name: Lint
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '**/*.sh'
+      - 'build_files/**'
+      - 'system_files/usr/bin/**'
+      - 'system_files/usr/libexec/**'
+      - '.github/workflows/lint.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - '**/*.sh'
+      - 'build_files/**'
+      - 'system_files/usr/bin/**'
+      - 'system_files/usr/libexec/**'
+      - '.github/workflows/lint.yml'
+
+jobs:
+  shellcheck:
+    name: ShellCheck (warning+)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: ShellCheck
+        run: |
+          set -euo pipefail
+          # Same selection as `just lint`: *.sh plus extensionless payload/
+          # build scripts found by shebang. Keep the two in step.
+          mapfile -t scripts < <( { git ls-files '*.sh';
+              git ls-files | while read -r f; do
+                  head -1 "$f" 2>/dev/null | grep -qE '^#!.*\b(ba)?sh\b' && echo "$f"
+              done; } | sort -u )
+          echo "shellcheck: ${#scripts[@]} scripts"
+          shellcheck -S warning "${scripts[@]}"

@@ -486,8 +486,15 @@ lint:
         echo "shellcheck could not be found. Please install it."
         exit 1
     fi
-    # Run shellcheck on all Bash scripts
-    /usr/bin/find . -iname "*.sh" -type f -exec shellcheck "{}" ';'
+    # Run shellcheck (warning+) on every shell script: *.sh plus the
+    # extensionless payload/build scripts, found by shebang. Same selection
+    # as .github/workflows/lint.yml -- keep the two in step.
+    mapfile -t scripts < <( { git ls-files '*.sh';
+        git ls-files | while read -r f; do
+            head -1 "$f" 2>/dev/null | grep -qE '^#!.*\b(ba)?sh\b' && echo "$f"
+        done; } | sort -u )
+    echo "shellcheck: ${#scripts[@]} scripts"
+    shellcheck -S warning "${scripts[@]}"
 
 # Runs shfmt on all Bash scripts
 format:
