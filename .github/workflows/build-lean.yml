@@ -1,10 +1,13 @@
 ---
 # The lean line: same desktop, Fedora bootc base, nothing unused.
 #
-# Manual dispatch ONLY. This is the deliberate difference from build.yml: a push
-# never publishes :lean, so the only way this runs is a human pressing the
-# button. Nothing here can move :latest, which is what every box auto-updates
-# from -- that swap is a separate, reviewable commit (see docs/lean-line.md).
+# Publishing is manual dispatch from the default branch ONLY: a push never
+# publishes :lean, and neither does a dispatch from a topic branch -- the only
+# way :lean moves is a human pressing the button on main. Pull requests build
+# the image (push/sign steps gated off) so a broken manifest fails review, not
+# a later publish attempt. Nothing here can move :latest, which is what every
+# box auto-updates from -- that swap is a separate, reviewable commit (see
+# docs/lean-line.md).
 #
 # No kernel pin and no Secure Boot signing step: the kernel is the base image's
 # stock Fedora build, so there is nothing to swap or sign. Full preemption rides
@@ -12,6 +15,9 @@
 # (build_files/lean/kargs.d/40-preempt-full.toml).
 name: Build lean image
 on:
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       fresh:
@@ -59,6 +65,9 @@ jobs:
           echo "IMAGE_REGISTRY=${IMAGE_REGISTRY,,}" >> "${GITHUB_ENV}"
 
       - name: Login to GitHub Container Registry
+        # Publish-only steps carry this condition: dispatch on the default
+        # branch. PR runs build without credentials and publish nothing.
+        if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -77,6 +86,7 @@ jobs:
       # Two tags: the mutable one boxes track, and an immutable one to rebase to
       # by digest when a build needs to be pinned while testing.
       - name: Tag image
+        if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         run: |
           set -euo pipefail
           stamp="$(date -u +%Y%m%d)-$(git rev-parse --short HEAD)"
@@ -84,6 +94,7 @@ jobs:
           echo "IMMUTABLE_TAG=lean-${stamp}" >> "${GITHUB_ENV}"
 
       - name: Push to GHCR
+        if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         id: push-image
         run: |
           set -euo pipefail
@@ -100,6 +111,7 @@ jobs:
           echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
 
       - name: Install Cosign
+        if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
         with:
           cosign-release: 'v2.6.3'
@@ -107,6 +119,7 @@ jobs:
       # The boxes verify through the sigstoreSigned policy in
       # /etc/containers/policy.json, so :lean is signed exactly like :latest.
       - name: Sign container image
+        if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
           COSIGN_EXPERIMENTAL: false
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
