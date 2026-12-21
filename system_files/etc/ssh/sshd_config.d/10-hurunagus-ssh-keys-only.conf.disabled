@@ -9,7 +9,9 @@
 # Prove key auth works BEFORE flipping (must print OK with no password prompt):
 #     ssh -o PasswordAuthentication=no -o BatchMode=yes dan@<host> true && echo OK
 #
-# A brand-new install is covered by this image's /etc/skel/.ssh/authorized_keys.
+# A brand-new install has NO key yet: this image ships no
+# /etc/skel/.ssh/authorized_keys, and creating a user does not install one.
+# Install dan's key on the new box and prove it above BEFORE enabling this.
 #
 # Rollback: rename back to .disabled and rebuild/rebase; or on a live box delete
 # the file from /etc/ssh/sshd_config.d/ and `sudo systemctl reload sshd`.
