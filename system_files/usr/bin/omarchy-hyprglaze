@@ -148,6 +148,7 @@ instances() {
 # output disappears, and the unit's retry loop would just spin.
 monitors() {
   if [[ -n ${HYPRGLAZE_MONITORS:-} ]]; then
+    # shellcheck disable=SC2086 # space-separated override list by design
     printf '%s\n' $HYPRGLAZE_MONITORS
     return
   fi

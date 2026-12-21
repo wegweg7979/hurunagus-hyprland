@@ -341,9 +341,8 @@ fi
 # ---------------------------------------------------------------------------
 # Re-apply the theme and wallpaper
 # ---------------------------------------------------------------------------
-theme=""
-background=""
-
+# THEME/BACKGROUND (uppercase) come from sourcing THEME_CONF below; unset
+# safely via the ${THEME:-} guards further down when it is absent/commented.
 if [[ $apply_theme == true && -f $THEME_CONF ]]; then
   # shellcheck source=/dev/null
   source "$THEME_CONF"

@@ -1075,7 +1075,7 @@ rm -f "${KERNEL_BOOT_SNAPSHOT}"
 if (( ${#NEW_BOOT_ENTRIES[@]} )); then
     echo "Removing ${#NEW_BOOT_ENTRIES[@]} /boot entries left by the kernel transaction: ${NEW_BOOT_ENTRIES[*]}"
     for boot_entry in "${NEW_BOOT_ENTRIES[@]}"; do
-        rm -rf -- "/boot/${boot_entry}"
+        rm -rf -- "/boot/${boot_entry:?}"
     done
 fi
 

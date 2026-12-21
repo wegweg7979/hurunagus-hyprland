@@ -67,7 +67,6 @@ phase_base() {
     install_manifest "${LEAN_DIR}/packages/10-omarchy.txt"
 
     echo "::group:: Enabling the app COPRs"
-    mapfile -t app_pkgs < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "${LEAN_DIR}/packages/20-apps.txt")
     # The COPR list is the package list: one project per app, same name.
     for app in airgraph huruwave hurutube huru-calendar icloud-for-omarchy hyprglaze \
                flea radio-atlas omacontrol hurureplay hururebase huru-cam; do
@@ -343,7 +342,9 @@ phase_base() {
 
     echo "::group:: Enabling services"
     for dm in gdm.service gdm3.service lightdm.service greetd.service ly.service; do
-        systemctl cat "${dm}" >/dev/null 2>&1 && systemctl disable "${dm}" >/dev/null 2>&1 || true
+        if systemctl cat "${dm}" >/dev/null 2>&1; then
+            systemctl disable "${dm}" >/dev/null 2>&1 || true
+        fi
     done
     rm -f /etc/systemd/system/display-manager.service
     systemctl enable sddm.service
