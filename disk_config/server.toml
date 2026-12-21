@@ -11,7 +11,7 @@ contents = """
 # so the new image ships with an interactive user and device groups already
 # configured. The first-boot user-group service is disabled and removed.
 
-%post
+%post --erroronfail
 # 1) Create the default user and device groups NOW (before bootc switch).
 #    %{anaconda.user.name} is provided by the Anaconda Users module.
 DEFAULT_USER=%{anaconda.user.name: hurunagus}
@@ -19,11 +19,13 @@ DEFAULT_USER=%{anaconda.user.name: hurunagus}
 # Create the account with a home directory
 useradd --create-home --shell /bin/bash --groups audio,video,kvm,render,input "$DEFAULT_USER"
 
-# Set a password (use the installer-provided one if present, else a placeholder).
+# Set a password (installer-provided only). Never fall back to a literal: a
+# known password on an installed box is a credential anyone can look up.
 if [ -n "%{anaconda.user.password}" ]; then
   echo "$DEFAULT_USER:%{anaconda.user.password}" | chpasswd
 else
-  echo "$DEFAULT_USER:hurunagus" | chpasswd
+  echo "error: Anaconda provided no user password; refusing a known fallback password" >&2
+  exit 1
 fi
 
 # 2) Switch to the new image AFTER user setup.
