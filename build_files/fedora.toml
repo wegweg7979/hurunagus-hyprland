@@ -872,3 +872,113 @@ copr = "wegweg7979/omedora-4"
 names = ["omarchy-speedtest"]
 reason = "Runs the network speed test in the Omarchy shell and the speed test panel. The RPM is built from a from-source Go (stdlib-only, CGO_ENABLED=0) spec in the omedora COPR https://copr.fedorainfracloud.org/coprs/wegweg7979/omedora-4/ and installs the binary to /usr/lib/omarchy/speedtest (bin/omarchy-network-speedtest's default client= path). Deliberately NOT a base package: it ships behind the already-present QML speedtest panel in /usr/share/omarchy/shell/plugins/panels/speedtest."
 
+["wlroots0.20"]
+source = "skip"
+reason = "Library for the greetd greeter's sway; Fedora keeps GDM (see [greetd]). Copied from omedora's map (quoted header: the name contains a dot)."
+
+# --- Omarchy 4.6 sync (2026-12-21, from omedora's install/packages/fedora.toml) ---
+# Entries for the 4.6 base-list additions: COPR packages, renames, and the
+# deliberate Fedora skips (recorded here so a list sync can never silently
+# resurrect them). google-chrome's skip already lives above.
+[adwaita-cursors]
+source = "dnf"
+names = ["adwaita-cursor-theme"]
+reason = "Arch/Fedora name translation. New Omarchy 4.6 base package."
+
+[fantasi]
+source = "skip"
+reason = "Omarchy's image maker (omacom app, new 4.6 base package). It only drives omarchy-local-ai's image models, which are Arch-only (skipped above), so on Fedora it would install with nothing to run. Package it when local-ai is ported."
+
+[flowtunes]
+source = "skip"
+reason = "Omarchy's music app (omacom app, new 4.6 base package). It only plays omarchy-local-ai's music model, which is Arch-only (skipped above), so on Fedora it would install with nothing to run. Package it when local-ai is ported."
+
+[folio]
+source = "dnf"
+names = ["folio"]
+reason = "Files, Omarchy 4.6's file manager (Qt6, github.com/omacom/folio): omarchy-launch-files, the dock and the portal FileChooser call it. Not in Fedora; built from source by omedora/packaging/copr/folio.spec (CMake). Its org.freedesktop.FileManager1 service is left to Nautilus, which stays on Fedora (the baseline and GNOME both use it)."
+
+[greetd]
+source = "skip"
+reason = "Omarchy 4.6 replaces SDDM with greetd. Omedora keeps GDM and never switches the display manager on Fedora (install/login/greetd.sh and migration 1795834060 are Arch-only)."
+
+[kmscon]
+source = "skip"
+reason = "Draws Omarchy's post-factory-reset setup; Arch-only with greetd (see [greetd])."
+
+[maplemono-nf-cn-basic]
+source = "skip"
+reason = "Maple Mono NF CN, the CJK-region terminal font; not packaged for Fedora. Install > Style > Font > Maple is hidden on Fedora."
+
+[nodejs]
+source = "dnf"
+names = ["nodejs22"]
+reason = "Fedora 44 versions Node.js (nodejs22 provides `nodejs`, the default stream); dnf resolves no package named plain `nodejs`. New Omarchy 4.6 base package."
+
+[noto-fonts-cjk-vf]
+source = "dnf"
+names = ["google-noto-sans-cjk-vf-fonts", "google-noto-serif-cjk-vf-fonts"]
+reason = "Variable-font CJK Noto, replacing noto-fonts-cjk in Omarchy 4.6's base."
+
+[omaview]
+source = "dnf"
+names = ["omaview"]
+reason = "Omarchy 4.6's picture viewer and media player (Qt6, github.com/omacom/omaview); screen-recording and download notifications open it. Not in Fedora; built from source by omedora/packaging/copr/omaview.spec (CMake). Requires ffmpeg/ffprobe by path."
+
+[omarchy-boot-secure]
+source = "skip"
+reason = "Omarchy's UEFI Secure Boot signing for its own boot images (Limine/UKI). Fedora boots shim-signed kernels; Setup > Security > Secure Boot is Arch-only."
+
+[omarchy-local-ai]
+source = "skip"
+reason = "Local model runtime for the agents panel (podman + per-model systemd units). Not packaged for Fedora; its migrations are Arch-only."
+
+[omarchy-screensaver]
+source = "dnf"
+names = ["omarchy-screensaver"]
+reason = "Omarchy 4.6's native Wayland screensaver (Rust, github.com/omacom/omarchy-screensaver). Not in Fedora; built from source by omedora/packaging/copr/omarchy-screensaver.spec (vendored offline cargo, like tensaku) at /usr/lib/omarchy-screensaver/, the path omarchy-launch-screensaver execs."
+
+[omarchy-themes-intros]
+source = "dnf"
+names = ["omarchy-themes-intros"]
+reason = "Theme intro videos, split out of the omarchy package in 4.6 (github.com/omacom/omarchy-themes-intros). Noarch data built by omedora/packaging/copr/omarchy-themes-intros.spec into /usr/share/omarchy/themes/<theme>/backgrounds/intros, where omarchy-theme-set looks."
+
+[omarchy-themes-loops]
+source = "dnf"
+names = ["omarchy-themes-loops"]
+reason = "Theme background loops, split out of the omarchy package in 4.6 (github.com/omacom/omarchy-themes-loops). Noarch data built by omedora/packaging/copr/omarchy-themes-loops.spec into /usr/share/omarchy/themes/<theme>/backgrounds/loops."
+
+[pi-coding-agent]
+source = "skip"
+reason = "No coding agent is installed out of the box on Fedora; agents install from Install > AI > CLI (mise, bin/fedora/install-ai-cli)."
+
+[plain]
+source = "dnf"
+names = ["plain"]
+reason = "Omarchy 4.6's default text editor (Qt6, github.com/omacom/plain); omarchy-launch-editor and Setup > Defaults > Editor > Plain use it. Not in Fedora; built from source by omedora/packaging/copr/plain.spec (CMake)."
+
+[playwright-cli]
+source = "skip"
+reason = "npm-based browser automation CLI for coding agents. Not installed out of the box on Fedora, like the other agent tooling (Omedora installs no AI coding tools by default); a user's own mise playwright stays (migration 1796437732)."
+
+[qtengine]
+source = "dnf"
+names = ["qtengine", "qtengine-qt5"]
+reason = "Qt platform theme (github.com/kossLAN/qtengine); 4.6's envs.lua sets QT_QPA_PLATFORMTHEME=qtengine. Not in Fedora; built by omedora/packaging/copr/qtengine.spec, split like the PKGBUILD into the Qt 6 theme and qtengine-qt5 so Qt 5 apps are themed too. Rebuild it when Fedora moves to a new Qt minor release (private platform-theme API)."
+
+[seatd]
+source = "skip"
+reason = "Seat daemon for Omarchy's greetd greeter session; Fedora keeps GDM (see [greetd])."
+
+[sway]
+source = "skip"
+reason = "Compositor for Omarchy's greetd greeter; Fedora keeps GDM (see [greetd])."
+
+[terminus-font]
+source = "skip"
+reason = "Console font for Omarchy's boot splash and kmscon setup, both Arch-only; Fedora keeps Plymouth and its own console font."
+
+[xorg-xrandr]
+source = "dnf"
+names = ["xrandr"]
+reason = "Arch/Fedora name translation (Wine tray menus need it). New Omarchy 4.6 base package."
