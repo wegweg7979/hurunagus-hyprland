@@ -300,9 +300,10 @@ EPHEMERAL_COPR_PACKAGES=(
     huru-cam
 )
 
-# Batch-install the ephemeral COPR packages in a single transaction, then turn
-# the COPRs back off (enabled only for the install; nothing on the host updates
-# from them).
+# Batch-install the ephemeral COPR packages in a single transaction. The COPRs
+# are turned back off only after the bulk install + Qt assert (further below),
+# whose stale-settle repoquery needs them enabled; nothing on the host updates
+# from them once disabled.
 echo "::group:: Enabling ephemeral COPRs"
 for copr in "${EPHEMERAL_COPRS[@]}"; do
     dnf5 -y copr enable "${copr}"
@@ -311,50 +312,6 @@ echo "::endgroup::"
 
 echo "::group:: Installing ephemeral COPR packages"
 dnf5 install -y "${EPHEMERAL_COPR_PACKAGES[@]}"
-echo "::endgroup::"
-
-echo "::group:: Checking the Qt stack against the apps' private API"
-# QML apps link Qt's PRIVATE API, whose symbols are versioned per MINOR release, so
-# an app built in COPR against a newer Qt cannot install beside an older one -- and
-# dnf does not fail, it silently settles for the newest build that still fits
-# (measured: a green :lean build shipped huruwave 0.2.3 while 0.4.2 was published).
-# Forcing a Qt upgrade HERE instead is worse than checking, and that is measured too:
-# dnf answered a forced move by DOWNGRADING whatever was still linked to the old
-# minor -- quickshell 0.3.2 -> 0.2.1 from Fedora, i.e. the shell regressed, inside a
-# build that then went green and published it. Qt follows the apps when they install
-# fresh; this asserts the result and refuses to publish either failure.
-# Every substitution below ends in `|| true`: this script runs under `set -ouex
-# pipefail`, and a `grep` that matches nothing exits 1 -- on an ASSIGNMENT that
-# aborts the whole build with no error line at all (measured: the first version of
-# this check killed run 49671090057 three seconds in, mutely).
-qt_minor="$(rpm -q --qf '%{VERSION}' qt6-qtbase 2>/dev/null | cut -d. -f1-2 || true)"
-installed_shell="$(rpm -q --qf '%{VERSION}' quickshell 2>/dev/null || true)"
-echo "  qt6-qtbase $(rpm -q --qf '%{VERSION}-%{RELEASE}' qt6-qtbase 2>/dev/null || true), quickshell ${installed_shell}"
-mismatched=()
-while read -r pkg_name; do
-    [ -n "${pkg_name}" ] || continue
-    needed="$(rpm -qR "${pkg_name}" 2>/dev/null | grep -oE 'Qt_6\.[0-9]+_PRIVATE_API' | sort -u | head -1 || true)"
-    if [ -n "${needed}" ] && [ "${needed}" != "Qt_${qt_minor}_PRIVATE_API" ]; then
-        mismatched+=("${pkg_name}: needs ${needed}, image carries Qt ${qt_minor}")
-    fi
-done < <(rpm -qa --qf '%{NAME}\n' || true)
-newest_shell="$(dnf5 -q repoquery --available --latest-limit=1 --qf '%{VERSION}' quickshell 2>/dev/null | head -1 || true)"
-stale_shell=0
-if [ -n "${newest_shell}" ] && [ "${newest_shell}" != "${installed_shell}" ]; then stale_shell=1; fi
-if [ "${#mismatched[@]}" -gt 0 ] || [ "${stale_shell}" = "1" ]; then
-    echo "::error::refusing to publish: Qt private-API mismatch, or a stale desktop shell"
-    if [ "${#mismatched[@]}" -gt 0 ]; then printf '  %s\n' "${mismatched[@]}"; fi
-    if [ "${stale_shell}" = "1" ]; then
-        echo "  quickshell installed ${installed_shell}, newest published ${newest_shell}"
-    fi
-    exit 1
-fi
-echo "::endgroup::"
-
-echo "::group:: Disabling ephemeral COPRs"
-for copr in "${EPHEMERAL_COPRS[@]}"; do
-    dnf5 -y copr disable "${copr}"
-done
 echo "::endgroup::"
 
 # ---------------------------------------------------------------------------
@@ -580,6 +537,63 @@ echo "::group:: Installing the Omarchy desktop packages"
 install_packages "${PACKAGES[@]}" "${EXTRA_PACKAGES[@]}"
 echo "::endgroup::"
 
+echo "::group:: Checking the Qt stack against the apps' private API"
+# Placed AFTER the bulk install on purpose: that transaction carries quickshell
+# and the qt6-*-devel set and can itself move Qt, silently re-breaking a pairing
+# asserted at ephemeral-install time. The ephemeral COPRs therefore stay enabled
+# until the disable block after this check.
+# QML apps link Qt's PRIVATE API, whose symbols are versioned per MINOR release, so
+# an app built in COPR against a newer Qt cannot install beside an older one -- and
+# dnf does not fail, it silently settles for the newest build that still fits
+# (measured: a green :lean build shipped huruwave 0.2.3 while 0.4.2 was published).
+# Forcing a Qt upgrade HERE instead is worse than checking, and that is measured too:
+# dnf answered a forced move by DOWNGRADING whatever was still linked to the old
+# minor -- quickshell 0.3.2 -> 0.2.1 from Fedora, i.e. the shell regressed, inside a
+# build that then went green and published it. Qt follows the apps when they install
+# fresh; this asserts the result and refuses to publish either failure.
+# Every substitution below ends in `|| true`: this script runs under `set -ouex
+# pipefail`, and a `grep` that matches nothing exits 1 -- on an ASSIGNMENT that
+# aborts the whole build with no error line at all (measured: the first version of
+# this check killed run 49671090057 three seconds in, mutely).
+qt_minor="$(rpm -q --qf '%{VERSION}' qt6-qtbase 2>/dev/null | cut -d. -f1-2 || true)"
+installed_shell="$(rpm -q --qf '%{VERSION}' quickshell 2>/dev/null || true)"
+echo "  qt6-qtbase $(rpm -q --qf '%{VERSION}-%{RELEASE}' qt6-qtbase 2>/dev/null || true), quickshell ${installed_shell}"
+mismatched=()
+while read -r pkg_name; do
+    [ -n "${pkg_name}" ] || continue
+    needed="$(rpm -qR "${pkg_name}" 2>/dev/null | grep -oE 'Qt_6\.[0-9]+_PRIVATE_API' | sort -u | head -1 || true)"
+    if [ -n "${needed}" ] && [ "${needed}" != "Qt_${qt_minor}_PRIVATE_API" ]; then
+        mismatched+=("${pkg_name}: needs ${needed}, image carries Qt ${qt_minor}")
+    fi
+done < <(rpm -qa --qf '%{NAME}\n' || true)
+# Stale-settle check, extended past quickshell to every ephemeral COPR app:
+# dnf settles an app for the newest build that fits the Qt it found, so an app
+# can install cleanly yet be silently older than what its COPR publishes
+# (measured: huruwave 0.2.3 shipped while 0.4.2 was published). The COPRs are
+# still enabled here precisely so this repoquery sees them.
+stale=()
+for pkg_name in quickshell "${EPHEMERAL_COPR_PACKAGES[@]}"; do
+    installed_pkg="$(rpm -q --qf '%{VERSION}' "${pkg_name}" 2>/dev/null || true)"
+    newest_pkg="$(dnf5 -q repoquery --available --latest-limit=1 --qf '%{VERSION}' "${pkg_name}" 2>/dev/null | head -1 || true)"
+    if [ -n "${installed_pkg}" ] && [ -n "${newest_pkg}" ] && [ "${newest_pkg}" != "${installed_pkg}" ]; then
+        stale+=("${pkg_name} installed ${installed_pkg}, newest published ${newest_pkg}")
+    fi
+done
+if [ "${#mismatched[@]}" -gt 0 ] || [ "${#stale[@]}" -gt 0 ]; then
+    echo "::error::refusing to publish: Qt private-API mismatch, or a stale-settled package"
+    if [ "${#mismatched[@]}" -gt 0 ]; then printf '  %s\n' "${mismatched[@]}"; fi
+    if [ "${#stale[@]}" -gt 0 ]; then printf '  %s\n' "${stale[@]}"; fi
+    exit 1
+fi
+echo "::endgroup::"
+
+echo "::group:: Disabling ephemeral COPRs"
+for copr in "${EPHEMERAL_COPRS[@]}"; do
+    dnf5 -y copr disable "${copr}"
+done
+echo "::endgroup::"
+
+
 # ---------------------------------------------------------------------------
 # Speech output: the Azure neural voice (`omarchy read`, speech-dispatcher)
 # ---------------------------------------------------------------------------
@@ -803,6 +817,13 @@ install -m 0644 /usr/share/dnf5/repos.d/fedora.repo \
                 /etc/yum.repos.d/
 
 echo "::endgroup::"
+
+# Capability gate, inside phase_base (not the dispatch case below) so every
+# entry path runs it -- `all` included. It used to hang off the `base` case
+# only, so a local `just build` (phase `all`) skipped it entirely. Same list
+# both lines answer to: a feature added here cannot land there without its
+# backend.
+bash /ctx/check-capabilities.sh
 }
 
 phase_kernel() {
@@ -1323,12 +1344,7 @@ echo "::endgroup::"
 }
 
 case "$PHASE" in
-  base)
-    phase_base
-    # Same gate on the flagship: capabilities.tsv is the one list both lines
-    # answer to, so a feature added here cannot land there without its backend.
-    bash /ctx/check-capabilities.sh
-    ;;
+  base) phase_base ;;
   kernel) phase_kernel ;;
   sign) phase_sign ;;
   fresh) phase_fresh ;;
