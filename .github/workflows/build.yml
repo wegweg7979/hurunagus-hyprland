@@ -12,6 +12,7 @@ on:
       - main
     paths-ignore:
       - '**/README.md'
+      - '**/docs/**'
   workflow_dispatch:
     inputs:
       fresh:
@@ -27,7 +28,7 @@ env:
   IMAGE_REGISTRY: "ghcr.io/${{ github.repository_owner }}"  # do not edit
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref || github.run_id }}-${{ inputs.brand_name}}-${{ inputs.stream_name }}
+  group: ${{ github.workflow }}-${{ github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -35,10 +36,16 @@ jobs:
     name: Build and push image
     runs-on: ubuntu-24.04
 
+    # The resolved kernel candidate travels to the pin job as a job output.
+    outputs:
+      candidate: ${{ steps.kernel.outputs.candidate }}
+      current: ${{ steps.kernel.outputs.current }}
+
     permissions:
-      # write, not read: the weekly job commits the kernel pin only once the image
-      # built with it has been pushed and signed (last step of the job).
-      contents: write
+      # read-only for contents: this job builds (sudo just build executes PR
+      # code) and pushes packages; it never writes git. The weekly kernel-pin
+      # commit is a separate job below holding the only contents: write.
+      contents: read
       packages: write
       id-token: write
 
@@ -46,6 +53,10 @@ jobs:
       # These stage versions are pinned by https://github.com/renovatebot/renovate
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Do not leave the token in .git/config: later steps sudo-execute
+          # checked-out code, and this job never needs git credentials.
+          persist-credentials: false
 
       - name: Maximize build space
         uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
@@ -264,16 +275,27 @@ jobs:
         run: |
           cosign sign -y --key env://COSIGN_PRIVATE_KEY ${IMAGE_REGISTRY}/${IMAGE_NAME}@${DIGEST}
 
-      # The pin moves here and only here, and only once the image carrying that
-      # kernel has been built, pushed and signed above. Any earlier failure means the
-      # candidate was never proven, so nothing is committed and the old pin stands:
-      # a bad kernel week costs one failed Tuesday run, not a blocked build.
+  # The pin moves here and only here, and only once the image carrying that
+  # kernel has been built, pushed and signed (needs: build_push). Any earlier
+  # failure means the candidate was never proven, so nothing is committed and
+  # the old pin stands: a bad kernel week costs one failed Tuesday run, not a
+  # blocked build. This is the only job with contents: write.
+  pin-kernel:
+    name: Pin the proven kernel
+    needs: build_push
+    if: (github.event_name == 'schedule' || inputs.fresh) && needs.build_push.outputs.candidate != '' && needs.build_push.outputs.candidate != needs.build_push.outputs.current
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
       - name: Pin the kernel this image was built with
-        if: success() && (github.event_name == 'schedule' || inputs.fresh) && steps.kernel.outputs.candidate != '' && steps.kernel.outputs.candidate != steps.kernel.outputs.current
         env:
           # Via env, never interpolated into the script text: values from
           # steps must not become shell syntax.
-          CANDIDATE: ${{ steps.kernel.outputs.candidate }}
+          CANDIDATE: ${{ needs.build_push.outputs.candidate }}
         run: |
           set -euo pipefail
           candidate="${CANDIDATE}"
@@ -293,4 +315,3 @@ jobs:
             sleep 5
           done
           echo "::warning::could not push the kernel pin; the next weekly run retries"
-
