@@ -377,6 +377,9 @@ EOF
         ln -sfn ../default.xml /etc/libvirt/qemu/networks/autostart/default.xml
     fi
     systemctl enable add-default-user-groups.service
+    # Same reasoning as the flagship: firewalld ships the kdeconnect service
+    # definition but no zone includes it, and the unit is idempotent.
+    systemctl enable kdeconnect-firewall.service
     systemctl --global enable add-hermes-agent.service
     # NOT enabled on purpose: flatpak-system-install.service. Flatpaks are the
     # user's choice on this line; the image ships flatpak and nothing else.
