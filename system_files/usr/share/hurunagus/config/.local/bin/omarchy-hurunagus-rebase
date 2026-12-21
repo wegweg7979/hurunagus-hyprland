@@ -59,6 +59,12 @@ else
     # Refuse anything that is not a registry image address.  hurubase does the
     # same, but a menu row should not even launch for a typo.
     [[ $ref == */*:* ]] || die "'$ref' is not an image address (registry/owner/name:tag)"
+    # It is interpolated into a `bash -c` launch string below (printf %q
+    # quoting does the heavy lifting, but a quote or whitespace in the address
+    # itself is never legitimate -- refuse it outright).
+    case "$ref" in
+        *[[:space:]\'\"]*) die "refusing '$ref': image address contains whitespace or quotes" ;;
+    esac
 fi
 
 find_hurubase() {
@@ -94,9 +100,14 @@ launch() { # $1 = command line to run inside a terminal
     die "no terminal emulator found (kitty, foot, alacritty)"
 }
 
+# %q-quote both paths for the bash -c launch string: a cache path or address
+# containing spaces/quotes must survive as single argv words.
+printf -v q_hurubase '%q' "$hurubase"
+printf -v q_ref '%q' "$ref"
+
 if [[ $mode == check ]]; then
     say "hurubase --check on ${ref}"
-    launch "'$hurubase' --check '$ref'; printf '\\n[press enter to close] '; read -r _ </dev/tty"
+    launch "$q_hurubase --check $q_ref; printf '\\n[press enter to close] '; read -r _ </dev/tty"
 fi
 
 say "hurubase:    $hurubase"
@@ -108,4 +119,4 @@ printf 'Continue? [Y/n] '
 read -r answer </dev/tty || answer=""
 [[ ${answer:-y} == [nN]* ]] && { say "Nothing done."; exit 0; }
 
-launch "'$hurubase' '$ref'; printf '\\n[press enter to close] '; read -r _ </dev/tty"
+launch "$q_hurubase $q_ref; printf '\\n[press enter to close] '; read -r _ </dev/tty"

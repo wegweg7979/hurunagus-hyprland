@@ -19,12 +19,19 @@
 # `mokutil --list-enrolled` lists this key next to the firmware's own.
 set -euo pipefail
 
+for tool in mokutil openssl sudo; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        printf 'error: %s not found on this image; cannot enroll a MOK key without it.\n' "$tool" >&2
+        exit 1
+    fi
+done
+
 SB_CERT_PEM="/usr/share/hurunagus/secureboot/hurunagus-kernel.pem"
 SB_CERT_DER="/usr/share/hurunagus/secureboot/hurunagus-kernel.der"
 SB_CERT_CN="hurunagus kernel signing"
 
 if [[ ! -f "${SB_CERT_DER}" ]]; then
-    printf '%s is missing: this image was built with SB_SIGNING=off, so its kernel is unsigned and there is nothing to enroll.\n' \
+    printf '%s is missing: this image'\''s kernel is not signed with the hurunagus key (an SB_SIGNING=off flagship build, or the lean line'\''s stock Fedora kernel), so there is nothing to enroll.\n' \
         "${SB_CERT_DER}" >&2
     exit 1
 fi

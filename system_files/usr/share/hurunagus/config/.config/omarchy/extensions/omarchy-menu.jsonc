@@ -82,5 +82,5 @@
   // this row and the app launcher are how it is reached. Bind a key to
   // `omacontrol` yourself if you want one -- the payload must not own
   // ~/.config/hypr/bindings.lua, which flea and the user also write.
-  "setup.omacontrol": {"icon":"\uf013","label":"OmaControl","aliases":["omacontrol","settings"],"description":"every Omarchy and Hyprland setting in one window","action":"omacontrol"},
+  "setup.omacontrol": {"icon":"\uf013","label":"OmaControl","aliases":["omacontrol","settings"],"description":"every Omarchy and Hyprland setting in one window","when":"omarchy-cmd-present omacontrol","action":"omacontrol"},
 }

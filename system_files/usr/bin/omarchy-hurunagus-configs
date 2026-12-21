@@ -246,6 +246,16 @@ while IFS= read -r -d '' entry; do
   fi
 
   dst="$HOME/$rel"
+
+  # A directory sitting where a payload file belongs: rm -f below would fail
+  # under set -e and kill the replay mid-flight, half-written. Refuse this
+  # entry (counted, reported at the end) and carry on with the rest.
+  if [[ -d $dst && ! -L $dst ]]; then
+    echo "${0##*/}: refusing to replace directory with payload file: $rel" >&2
+    refused=$((refused + 1))
+    continue
+  fi
+
   action=""
 
   if [[ -L $entry ]]; then
@@ -322,6 +332,10 @@ if ((${#backed_paths[@]} > 0)); then
   for rel in "${backed_paths[@]}"; do
     echo "    $rel"
   done
+fi
+if ((refused > 0)); then
+  echo "Hurunagus configs: REFUSED $refused payload entry/entries (see above); replay incomplete" >&2
+  exit 1
 fi
 
 # ---------------------------------------------------------------------------
