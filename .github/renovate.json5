@@ -8,6 +8,12 @@
 
   "packageRules": [
     {
+      # Dependabot owns github-actions (it landed the cosign-installer bump in
+      # PR #6); both bots racing the same files only made duplicate PRs.
+      "enabled": false,
+      "matchManagers": ["github-actions"]
+    },
+    {
       "automerge": true,
       "matchUpdateTypes": ["pin", "pinDigest"]
     },
