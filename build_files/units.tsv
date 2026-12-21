@@ -1,0 +1,26 @@
+# unit<TAB>scope<TAB>why it must stay enabled
+#
+# Checked by check-capabilities.sh beside capabilities.tsv, on BOTH lines --
+# so every row here must be a unit both builds enable. (Line-specific units
+# like flatpak-system-install.service on the flagship stay out on purpose.)
+# The binary gate alone missed this class: tailscaled shipped installed but
+# DISABLED, which looks present and answers nothing.
+#
+# scope: system = systemctl is-enabled (or a *.wants symlink under
+#        /etc/systemd/system); global = a *.wants symlink under
+#        /etc/systemd/user (systemctl --global enable).
+sddm.service	system	display manager: first login is this greeter
+NetworkManager.service	system	network panel, omarchy-hw-network, fleetmsg addressing
+bluetooth.service	system	bluetoothctl exists without the daemon is useless
+sshd.service	system	fleet SFTP/SSH share lives on this
+avahi-daemon.service	system	fleetmsg peer discovery over mDNS
+systemd-oomd.service	system	memory pressure kills: the daemon, not just the units it watches
+podman.socket	system	container tooling socket activation
+tailscaled.service	system	Hermes Mobile / Webapp reach the gateway over the tailnet only if the node agent runs
+kdeconnect-firewall.service	system	firewalld ships the service def, no zone opens kdeconnect ports -- pairing fails without it
+add-default-user-groups.service	system	device group membership for human users, every boot (idempotent)
+btrfs-scrub.timer	system	monthly scrub schedule
+btrfsmaintenance-refresh.path	system	bakes the timer schedule drop-in at build; the scrub timer needs it
+add-hermes-agent.service	global	per-user first-login Hermes install, enabled for every user
+bgutil-pot.service	global	yt-dlp PO-token minter on loopback; without it video playback loses its token provider
+hcal.service	global	iCloud calendar sync daemon (huru-calendar COPR package)
