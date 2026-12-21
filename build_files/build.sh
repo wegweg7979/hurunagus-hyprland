@@ -15,6 +15,12 @@ PHASE="${1:-all}"
 
 set -ouex pipefail
 
+# Shared blocks (enable_unit, qt_check, bgutil, edge-tts, skel seeding,
+# flatpaks generation, SDDM mirroring) live in common.sh beside this
+# script -- one implementation for both image lines.
+# shellcheck source=/dev/null
+source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
+
 phase_base() {
 # ---------------------------------------------------------------------------
 # Build tooling + the Omedora COPR
@@ -326,64 +332,9 @@ echo "::group:: Installing ephemeral COPR packages"
 dnf5 install -y "${EPHEMERAL_COPR_PACKAGES[@]}"
 echo "::endgroup::"
 
-# ---------------------------------------------------------------------------
-# yt-dlp PO token provider (Rust port)
-# ---------------------------------------------------------------------------
-# YouTube can refuse a media URL to anything that cannot present a PO ("proof of
-# origin") token: a short-lived string only YouTube's BotGuard JavaScript mints.
-# yt-dlp cannot run that payload itself, so a local minter does (bgutil-pot, as
-# bgutil-pot.service) and the plugin shipped in /usr/share/yt-dlp/plugins asks it
-# per video. The binary is a single Rust build whose only dependencies are glibc
-# and openssl, so nothing else is installed for it.
-#
-# Measured 2026-12-09 on this fleet's IP: without a token 7 of 8 videos fetched,
-# with one 7 of 8 -- and the same videos went 403 -> 206 the moment a real
-# session was supplied. So this is not a fix for the sign-in wall; it is what to
-# have when the IP is the thing being challenged, for one binary and one unit.
-#
-# It sits HERE, after the package install, and it installs ITS OWN dependency, for a
-# measured reason: the binary links OpenSSL 3, Fedora 45 ships OpenSSL 4, and
-# libssl.so.3 / libcrypto.so.3 live in the compat package `openssl3-libs`, which
-# nothing else in this image pulls in. The first two builds of this block failed
-# exactly there ("error while loading shared libraries: libssl.so.3"), and the
-# --version check below is what named it -- keep both.
-BGUTIL_POT_VERSION="v0.8.1"
-BGUTIL_POT_URL="https://github.com/jim60105/bgutil-ytdlp-pot-provider-rs/releases/download/${BGUTIL_POT_VERSION}"
-BGUTIL_POT_ZIP_SHA256="99fd83b98fa93b193d6a3b69dc74410d76e7a2b889868c54d16121cac9060344"
-case "$(uname -m)" in
-    x86_64)  pot_asset="bgutil-pot-linux-x86_64"
-             pot_sha256="e7c264a574fa2705b6e5dc62283a8a4e80130f27b9d7e9df44e6b09aa6151a87" ;;
-    aarch64) pot_asset="bgutil-pot-linux-aarch64"
-             pot_sha256="4f4a1f681dba45e695e1c14d314517da180a1fd374afd09d634fd80ef6d0284b" ;;
-    *)       pot_asset="" ;;
-esac
-
-if [[ -n "${pot_asset}" ]]; then
-    echo "::group:: PO token provider (bgutil-pot ${BGUTIL_POT_VERSION}, ${pot_asset})"
-    curl -fsSL -o /tmp/bgutil-pot "${BGUTIL_POT_URL}/${pot_asset}"
-    echo "${pot_sha256}  /tmp/bgutil-pot" | sha256sum -c -
-    install -Dm0755 /tmp/bgutil-pot /usr/bin/bgutil-pot
-    rm -f /tmp/bgutil-pot
-    # OpenSSL 3's sonames, from the compat package: see the note above.
-    dnf5 install -y openssl3-libs
-    # A binary that cannot run is worse than none: it would make every resolve
-    # report the provider as present-but-broken.
-    /usr/bin/bgutil-pot --version
-
-    curl -fsSL -o /tmp/bgutil-pot-plugin.zip "${BGUTIL_POT_URL}/bgutil-ytdlp-pot-provider-rs.zip"
-    echo "${BGUTIL_POT_ZIP_SHA256}  /tmp/bgutil-pot-plugin.zip" | sha256sum -c -
-    mkdir -p /usr/share/yt-dlp/plugins/bgutil-ytdlp-pot-provider
-    python3 -c 'import zipfile, sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' \
-        /tmp/bgutil-pot-plugin.zip /usr/share/yt-dlp/plugins/bgutil-ytdlp-pot-provider
-    rm -f /tmp/bgutil-pot-plugin.zip
-    # /etc/yt-dlp.conf (system_files) points yt-dlp at this directory; without it
-    # the plugin is on disk and never loaded.
-    test -f /usr/share/yt-dlp/plugins/bgutil-ytdlp-pot-provider/yt_dlp_plugins/extractor/getpot_bgutil_http.py
-    echo "PO token provider installed"
-    echo "::endgroup::"
-else
-    echo "warning: no bgutil-pot build for $(uname -m); shipping without PO tokens" >&2
-fi
+# yt-dlp PO token provider: see install_bgutil_pot in common.sh (pinned
+# release + hashes, arch-aware, installs its own openssl3-libs).
+install_bgutil_pot
 
 # Brave browser repo
 dnf5 -y config-manager addrepo --from-repofile=https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo
@@ -549,55 +500,10 @@ echo "::group:: Installing the Omarchy desktop packages"
 install_packages "${PACKAGES[@]}" "${EXTRA_PACKAGES[@]}"
 echo "::endgroup::"
 
-echo "::group:: Checking the Qt stack against the apps' private API"
-# Placed AFTER the bulk install on purpose: that transaction carries quickshell
-# and the qt6-*-devel set and can itself move Qt, silently re-breaking a pairing
-# asserted at ephemeral-install time. The ephemeral COPRs therefore stay enabled
-# until the disable block after this check.
-# QML apps link Qt's PRIVATE API, whose symbols are versioned per MINOR release, so
-# an app built in COPR against a newer Qt cannot install beside an older one -- and
-# dnf does not fail, it silently settles for the newest build that still fits
-# (measured: a green :lean build shipped huruwave 0.2.3 while 0.4.2 was published).
-# Forcing a Qt upgrade HERE instead is worse than checking, and that is measured too:
-# dnf answered a forced move by DOWNGRADING whatever was still linked to the old
-# minor -- quickshell 0.3.2 -> 0.2.1 from Fedora, i.e. the shell regressed, inside a
-# build that then went green and published it. Qt follows the apps when they install
-# fresh; this asserts the result and refuses to publish either failure.
-# Every substitution below ends in `|| true`: this script runs under `set -ouex
-# pipefail`, and a `grep` that matches nothing exits 1 -- on an ASSIGNMENT that
-# aborts the whole build with no error line at all (measured: the first version of
-# this check killed run 49671090057 three seconds in, mutely).
-qt_minor="$(rpm -q --qf '%{VERSION}' qt6-qtbase 2>/dev/null | cut -d. -f1-2 || true)"
-installed_shell="$(rpm -q --qf '%{VERSION}' quickshell 2>/dev/null || true)"
-echo "  qt6-qtbase $(rpm -q --qf '%{VERSION}-%{RELEASE}' qt6-qtbase 2>/dev/null || true), quickshell ${installed_shell}"
-mismatched=()
-while read -r pkg_name; do
-    [ -n "${pkg_name}" ] || continue
-    needed="$(rpm -qR "${pkg_name}" 2>/dev/null | grep -oE 'Qt_6\.[0-9]+_PRIVATE_API' | sort -u | head -1 || true)"
-    if [ -n "${needed}" ] && [ "${needed}" != "Qt_${qt_minor}_PRIVATE_API" ]; then
-        mismatched+=("${pkg_name}: needs ${needed}, image carries Qt ${qt_minor}")
-    fi
-done < <(rpm -qa --qf '%{NAME}\n' || true)
-# Stale-settle check, extended past quickshell to every ephemeral COPR app:
-# dnf settles an app for the newest build that fits the Qt it found, so an app
-# can install cleanly yet be silently older than what its COPR publishes
-# (measured: huruwave 0.2.3 shipped while 0.4.2 was published). The COPRs are
-# still enabled here precisely so this repoquery sees them.
-stale=()
-for pkg_name in quickshell "${EPHEMERAL_COPR_PACKAGES[@]}"; do
-    installed_pkg="$(rpm -q --qf '%{VERSION}' "${pkg_name}" 2>/dev/null || true)"
-    newest_pkg="$(dnf5 -q repoquery --available --latest-limit=1 --qf '%{VERSION}' "${pkg_name}" 2>/dev/null | head -1 || true)"
-    if [ -n "${installed_pkg}" ] && [ -n "${newest_pkg}" ] && [ "${newest_pkg}" != "${installed_pkg}" ]; then
-        stale+=("${pkg_name} installed ${installed_pkg}, newest published ${newest_pkg}")
-    fi
-done
-if [ "${#mismatched[@]}" -gt 0 ] || [ "${#stale[@]}" -gt 0 ]; then
-    echo "::error::refusing to publish: Qt private-API mismatch, or a stale-settled package"
-    if [ "${#mismatched[@]}" -gt 0 ]; then printf '  %s\n' "${mismatched[@]}"; fi
-    if [ "${#stale[@]}" -gt 0 ]; then printf '  %s\n' "${stale[@]}"; fi
-    exit 1
-fi
-echo "::endgroup::"
+# Qt assert AFTER the bulk install (the bulk can move Qt itself); the
+# ephemeral COPRs stay enabled until the disable block below so the
+# stale repoquery in qt_check (common.sh) sees them.
+qt_check quickshell "${EPHEMERAL_COPR_PACKAGES[@]}"
 
 echo "::group:: Disabling ephemeral COPRs"
 for copr in "${EPHEMERAL_COPRS[@]}"; do
@@ -613,15 +519,8 @@ echo "::endgroup::"
 # /usr/lib rather than being pip-installed into /usr/lib/python3 (which a python
 # update would strand). /usr/bin/edge-tts (system_files) is the wrapper every
 # caller names.
-echo "::group:: Vendoring edge-tts for the Azure neural voice"
-dnf5 install -y python3-pip
-python3 -m venv /usr/lib/hurunagus/edge-tts
-# Pinned exact: an unpinned resolve floats on whatever PyPI serves that day.
-# (Dependencies still float; hash-closure vendoring is the next step if wanted.)
-/usr/lib/hurunagus/edge-tts/bin/pip install --no-cache-dir --disable-pip-version-check "edge-tts==7.4.2"
-test -x /usr/lib/hurunagus/edge-tts/bin/edge-tts
-echo "edge-tts: $(/usr/lib/hurunagus/edge-tts/bin/edge-tts --version)"
-echo "::endgroup::"
+vendor_edge_tts
+
 
 # speech-dispatcher reads its module list from this file and has no drop-in
 # directory, so the module registration is patched into the packaged file here.
@@ -629,42 +528,16 @@ echo "::endgroup::"
 # (/etc/speech-dispatcher/modules/edge-tts.conf): omedora's rule is that its
 # packages never touch an /etc file another package owns, and speechd.conf is the
 # speech-dispatcher package's.
-echo "::group:: Registering the edge-tts speech-dispatcher module"
-# Guarded on file existence (speech-dispatcher is a named package on both
-# lines now): a missing config is a warning, not a failure. But if the file
-# IS there and the anchor lines have moved, fail with a named diagnostic --
-# a bare grep -q under set -e died mutely, and Azure speech vanished silently.
-if [[ -f /etc/speech-dispatcher/speechd.conf ]]; then
-    sed -i 's|^AddModule "espeak-ng".*|&\nAddModule "edge"      "sd_generic"  "edge-tts.conf"|' \
-        /etc/speech-dispatcher/speechd.conf
-    sed -i 's|^LogLevel .*|&\nDefaultModule "edge"|' /etc/speech-dispatcher/speechd.conf
-    if ! grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf; then
-        echo "error: speechd.conf anchor AddModule \"espeak-ng\" not found; edge module NOT registered (upstream format change?)" >&2
-        exit 1
-    fi
-    if ! grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf; then
-        echo "error: speechd.conf LogLevel anchor not found; DefaultModule edge NOT set (upstream format change?)" >&2
-        exit 1
-    fi
-else
-    echo "warning: speech-dispatcher is not in this image; skipping module registration" >&2
-fi
-echo "::endgroup::"
+register_edge_tts_module
+
 
 # ---------------------------------------------------------------------------
 # Hurunagus system files, SDDM theme, session and first-boot services
 # ---------------------------------------------------------------------------
 echo "::group:: Copying Hurunagus system files"
 cp -avf /ctx/system_files/. /
-# The payload flatpaks list hurureplay reads is GENERATED from the repo-root
-# list (single source; the Containerfile ships that same file to the ublue
-# path). Two tracked copies drift by header only -- never again.
-{
-    echo "# Flatpaks this image suggests. hurureplay's Flatpaks tab reads this file;"
-    echo "# nothing is installed unless someone ticks it. Installs are --user."
-    echo "# Format: one flatpak id per line, optional '  # summary' after it."
-    cat /ctx/system-flatpaks.list
-} > /usr/share/hurunagus/flatpaks.list
+generate_payload_flatpaks
+
 echo "::endgroup::"
 
 # HuruPixel - the Hurunagus pixel face, drawn for the HURU-WX wordmark on the
@@ -688,21 +561,8 @@ echo "::endgroup::"
 # replayed into a live $HOME by omarchy-hurunagus-configs (user-run, never
 # automatic). Seed /etc/skel from that same tree so a brand new user starts with
 # the identical settings -- one source of truth, no second copy to drift.
-echo "::group:: Seeding /etc/skel from the Hurunagus config payload"
-if [[ -d /usr/share/hurunagus/config ]]; then
-    while IFS= read -r -d '' entry; do
-        rel="${entry#/usr/share/hurunagus/config/}"
-        mkdir -p "/etc/skel/$(dirname -- "${rel}")"
-        rm -f "/etc/skel/${rel}"
-        cp -a "${entry}" "/etc/skel/${rel}"
-    done < <(find /usr/share/hurunagus/config -mindepth 1 \( -type f -o -type l \) -print0)
-    chown -R root:root /etc/skel
-    echo "seeded $(find /usr/share/hurunagus/config -mindepth 1 \( -type f -o -type l \) | wc -l) files into /etc/skel"
-else
-    echo "error: /usr/share/hurunagus/config is missing; /etc/skel not seeded" >&2
-    exit 1
-fi
-echo "::endgroup::"
+seed_skel
+
 
 # The reinstall helper is user-run: keep it executable even if a checkout lost
 # the mode bit.
@@ -711,15 +571,8 @@ chmod 0755 /usr/bin/omarchy-hurunagus-configs
 # omarchy-plymouth-set --refresh-sddm (and omarchy-refresh-sddm) copies
 # /usr/share/omarchy/default/sddm/omarchy over the live theme. Mirror the
 # Hurunagus theme there so a refresh keeps the user picker and branding.
-echo "::group:: Mirroring the Hurunagus SDDM theme into Omarchy's defaults"
-mkdir -p /usr/share/omarchy/default/sddm
-rm -rf /usr/share/omarchy/default/sddm/omarchy
-chown -R root:root /usr/share/sddm/themes/omarchy
-chmod -R go-w /usr/share/sddm/themes/omarchy
-cp -a /usr/share/sddm/themes/omarchy /usr/share/omarchy/default/sddm/omarchy
-chown -R root:root /usr/share/omarchy/default/sddm/omarchy
-chmod -R go-w /usr/share/omarchy/default/sddm/omarchy
-echo "::endgroup::"
+mirror_sddm_theme
+
 
 # omedora-settings ships an Omedora session entry and hyprland-no-session ships
 # no session entry; keep Hurunagus as the only Hyprland login session.
@@ -732,15 +585,7 @@ rm -f \
 # requested here while the Docker stack is deliberately excluded from it -- but a
 # unit that IS present and cannot be enabled fails the build: that would ship a
 # box whose service silently never starts.
-enable_unit() {
-    local unit="$1"
-    if systemctl cat "${unit}" >/dev/null 2>&1; then
-        if ! systemctl enable "${unit}"; then
-            echo "error: could not enable ${unit}" >&2
-            return 1
-        fi
-    fi
-}
+# enable_unit() is defined in common.sh (sourced at the top).
 
 echo "::group:: Enabling services"
 # SDDM is the display manager. Make sure no base-image DM keeps the
@@ -1280,20 +1125,13 @@ echo "::endgroup::"
 
 # The cached base layer mirrored the SDDM theme from whatever omedora was
 # installed then. Redo it here in case the refresh replaced the packaged theme.
-echo "::group:: Re-mirroring the Hurunagus SDDM theme into Omarchy's defaults"
 if [[ -d /usr/share/sddm/themes/omarchy ]]; then
-    mkdir -p /usr/share/omarchy/default/sddm
-    rm -rf /usr/share/omarchy/default/sddm/omarchy
-    chown -R root:root /usr/share/sddm/themes/omarchy
-    chmod -R go-w /usr/share/sddm/themes/omarchy
-    cp -a /usr/share/sddm/themes/omarchy /usr/share/omarchy/default/sddm/omarchy
-    chown -R root:root /usr/share/omarchy/default/sddm/omarchy
-    chmod -R go-w /usr/share/omarchy/default/sddm/omarchy
+    mirror_sddm_theme
 else
     echo "error: /usr/share/sddm/themes/omarchy is missing; theme not mirrored" >&2
     exit 1
 fi
-echo "::endgroup::"
+
 
 # ---------------------------------------------------------------------------
 # Clean build artifacts so they don't ship in the image

@@ -22,22 +22,16 @@
 # firmware for hardware the fleet does not have, which arrives from the base and
 # is removed explicitly (see below).
 set -euo pipefail
+
+# Shared blocks live in build_files/common.sh (one level up, staged at
+# /ctx/common.sh): one implementation for both image lines.
+# shellcheck source=/dev/null
+source "$(dirname -- "${BASH_SOURCE[0]}")/../common.sh"
 PHASE="${1:-base}"
 
 LEAN_DIR=/ctx/lean
 
-# A unit that is not in the image is skipped on purpose; a unit that IS present
-# and cannot be enabled fails the build: that would ship a box whose service
-# silently never starts.
-enable_unit() {
-    local unit="$1"
-    if systemctl cat "${unit}" >/dev/null 2>&1; then
-        if ! systemctl enable "${unit}"; then
-            echo "error: could not enable ${unit}" >&2
-            return 1
-        fi
-    fi
-}
+# enable_unit() is defined in common.sh (sourced above).
 
 # One manifest -> one dnf5 transaction. Weak deps are OFF for the whole image:
 # they were 705 MB of awscli/fluid-soundfont/nvidia-firmware on the measured
@@ -68,53 +62,18 @@ phase_base() {
 
     echo "::group:: Enabling the app COPRs"
     # The COPR list is the package list: one project per app, same name.
-    for app in airgraph huruwave hurutube huru-calendar icloud-for-omarchy hyprglaze \
-               flea radio-atlas omacontrol hurureplay hururebase huru-cam; do
+    LEAN_APP_COPRS=(airgraph huruwave hurutube huru-calendar icloud-for-omarchy hyprglaze \
+                    flea radio-atlas omacontrol hurureplay hururebase huru-cam)
+    for app in "${LEAN_APP_COPRS[@]}"; do
         dnf5 -y copr enable "wegweg7979/${app}"
     done
     echo "::endgroup::"
     install_manifest "${LEAN_DIR}/packages/20-apps.txt"
 
-    echo "::group:: Checking the Qt stack against the apps' private API"
-    # QML apps link Qt's PRIVATE API, whose symbols are versioned per MINOR release,
-    # so an app built in COPR against a newer Qt cannot install beside an older one
-    # -- and dnf does not fail, it silently settles for the newest build that still
-    # fits (measured: THIS line shipped huruwave 0.2.3 while 0.4.2 was published).
-    # Forcing a Qt upgrade here instead is worse than checking, and that is measured
-    # too: dnf answered a forced move by DOWNGRADING whatever was still linked to the
-    # old minor -- quickshell 0.3.2 -> 0.2.1 from Fedora, the shell regressed, and the
-    # build went green and published it. Qt follows the apps when they install fresh;
-    # this asserts the result and refuses to publish either failure.
-    # Every substitution below ends in `|| true`: this script runs under `set -euo
-    # pipefail`, and a `grep` that matches nothing exits 1 -- on an ASSIGNMENT that
-    # aborts the whole build with no error line at all. Measured on the flagship
-    # (same flag set): the first version of this check killed a run mutely.
-    qt_minor="$(rpm -q --qf '%{VERSION}' qt6-qtbase 2>/dev/null | cut -d. -f1-2 || true)"
-    installed_shell="$(rpm -q --qf '%{VERSION}' quickshell 2>/dev/null || true)"
-    echo "  qt6-qtbase $(rpm -q --qf '%{VERSION}-%{RELEASE}' qt6-qtbase 2>/dev/null || true), quickshell ${installed_shell}"
-    mismatched=()
-    while read -r pkg_name; do
-        [ -n "${pkg_name}" ] || continue
-        needed="$(rpm -qR "${pkg_name}" 2>/dev/null | grep -oE 'Qt_6\.[0-9]+_PRIVATE_API' | sort -u | head -1 || true)"
-        if [ -n "${needed}" ] && [ "${needed}" != "Qt_${qt_minor}_PRIVATE_API" ]; then
-            mismatched+=("${pkg_name}: needs ${needed}, image carries Qt ${qt_minor}")
-        fi
-    done < <(rpm -qa --qf '%{NAME}\n' || true)
-    newest_shell="$(dnf5 -q repoquery --available --latest-limit=1 --qf '%{VERSION}' quickshell 2>/dev/null | head -1 || true)"
-    stale_shell=0
-    if [ -n "${newest_shell}" ] && [ "${newest_shell}" != "${installed_shell}" ]; then stale_shell=1; fi
-    if [ "${#mismatched[@]}" -gt 0 ] || [ "${stale_shell}" = "1" ]; then
-        echo "::error::refusing to publish: Qt private-API mismatch, or a stale desktop shell"
-        if [ "${#mismatched[@]}" -gt 0 ]; then printf '  %s\n' "${mismatched[@]}"; fi
-        if [ "${stale_shell}" = "1" ]; then
-            echo "  quickshell installed ${installed_shell}, newest published ${newest_shell}"
-        fi
-        exit 1
-    fi
-    echo "::endgroup::"
+    qt_check quickshell "${LEAN_APP_COPRS[@]}"
 
-    for app in airgraph huruwave hurutube huru-calendar icloud-for-omarchy hyprglaze \
-               flea radio-atlas omacontrol hurureplay hururebase huru-cam; do
+
+    for app in "${LEAN_APP_COPRS[@]}"; do
         dnf5 -y copr disable "wegweg7979/${app}"
     done
 
@@ -174,65 +133,21 @@ phase_base() {
     fi
     echo "::endgroup::"
 
-    # ---------------------------------------------------------------------
-    # yt-dlp PO token provider. Same pinned release, hash and placement rules
-    # as the flagship's build.sh (which documents why openssl3-libs is
-    # installed here, after the package transaction, and why the --version
-    # check is not optional). Keep the two blocks in sync until this line
-    # becomes the only one.
-    # ---------------------------------------------------------------------
-    BGUTIL_POT_VERSION="v0.8.1"
-    BGUTIL_POT_URL="https://github.com/jim60105/bgutil-ytdlp-pot-provider-rs/releases/download/${BGUTIL_POT_VERSION}"
-    BGUTIL_POT_ZIP_SHA256="99fd83b98fa93b193d6a3b69dc74410d76e7a2b889868c54d16121cac9060344"
-    echo "::group:: PO token provider (bgutil-pot ${BGUTIL_POT_VERSION})"
-    curl -fsSL -o /tmp/bgutil-pot "${BGUTIL_POT_URL}/bgutil-pot-linux-x86_64"
-    echo "e7c264a574fa2705b6e5dc62283a8a4e80130f27b9d7e9df44e6b09aa6151a87  /tmp/bgutil-pot" | sha256sum -c -
-    install -Dm0755 /tmp/bgutil-pot /usr/bin/bgutil-pot
-    rm -f /tmp/bgutil-pot
-    /usr/bin/bgutil-pot --version
-    curl -fsSL -o /tmp/bgutil-pot-plugin.zip "${BGUTIL_POT_URL}/bgutil-ytdlp-pot-provider-rs.zip"
-    echo "${BGUTIL_POT_ZIP_SHA256}  /tmp/bgutil-pot-plugin.zip" | sha256sum -c -
-    mkdir -p /usr/share/yt-dlp/plugins/bgutil-ytdlp-pot-provider
-    python3 -c 'import zipfile, sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' \
-        /tmp/bgutil-pot-plugin.zip /usr/share/yt-dlp/plugins/bgutil-ytdlp-pot-provider
-    rm -f /tmp/bgutil-pot-plugin.zip
-    test -f /usr/share/yt-dlp/plugins/bgutil-ytdlp-pot-provider/yt_dlp_plugins/extractor/getpot_bgutil_http.py
-    echo "::endgroup::"
+    # yt-dlp PO token provider: install_bgutil_pot in common.sh (same
+    # pinned release; arch-aware and installs its own openssl3-libs).
+    install_bgutil_pot
+
 
     # ---------------------------------------------------------------------
     # Speech output: the Azure neural voice (`omarchy read`, speech-dispatcher).
     # Same block as the flagship's build.sh — kept in step with it the way the
     # bgutil block above is, because Containerfile.lean runs THIS script.
     # ---------------------------------------------------------------------
-    echo "::group:: Vendoring edge-tts for the Azure neural voice"
-    dnf5 install -y python3-pip
-    python3 -m venv /usr/lib/hurunagus/edge-tts
-    # Pinned exact (see flagship); dependencies still float.
-    /usr/lib/hurunagus/edge-tts/bin/pip install --no-cache-dir --disable-pip-version-check "edge-tts==7.4.2"
-    test -x /usr/lib/hurunagus/edge-tts/bin/edge-tts
-    echo "edge-tts: $(/usr/lib/hurunagus/edge-tts/bin/edge-tts --version)"
-    echo "::endgroup::"
+    vendor_edge_tts
 
-    echo "::group:: Registering the edge-tts speech-dispatcher module"
-    # speech-dispatcher is a named lean package (packages/30-host.txt); the
-    # existence guard keeps a build alive if that ever changes. But a present
-    # file whose anchors moved must fail named, not die on a bare grep -q.
-    if [[ -f /etc/speech-dispatcher/speechd.conf ]]; then
-        sed -i 's|^AddModule "espeak-ng".*|&\nAddModule "edge"      "sd_generic"  "edge-tts.conf"|' \
-            /etc/speech-dispatcher/speechd.conf
-        sed -i 's|^LogLevel .*|&\nDefaultModule "edge"|' /etc/speech-dispatcher/speechd.conf
-        if ! grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf; then
-            echo "error: speechd.conf anchor AddModule \"espeak-ng\" not found; edge module NOT registered (upstream format change?)" >&2
-            exit 1
-        fi
-        if ! grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf; then
-            echo "error: speechd.conf LogLevel anchor not found; DefaultModule edge NOT set (upstream format change?)" >&2
-            exit 1
-        fi
-    else
-        echo "warning: speech-dispatcher is not in this image; skipping module registration" >&2
-    fi
-    echo "::endgroup::"
+
+    register_edge_tts_module
+
 
     # ---------------------------------------------------------------------
     # Payload. Identical to the flagship's: the look, the bar plugins, the menu,
@@ -241,14 +156,8 @@ phase_base() {
     echo "::group:: Copying Hurunagus system files"
     cp -avf /ctx/system_files/. /
     chmod 0755 /usr/bin/omarchy-hurunagus-configs
-    # Payload flatpaks list, generated from the repo-root single source (same
-    # block as the flagship's; cp above no longer carries a tracked copy).
-    {
-        echo "# Flatpaks this image suggests. hurureplay's Flatpaks tab reads this file;"
-        echo "# nothing is installed unless someone ticks it. Installs are --user."
-        echo "# Format: one flatpak id per line, optional '  # summary' after it."
-        cat /ctx/system-flatpaks.list
-    } > /usr/share/hurunagus/flatpaks.list
+    generate_payload_flatpaks
+
     echo "::endgroup::"
 
     echo "::group:: Caching the Hurunagus font"
@@ -256,23 +165,11 @@ phase_base() {
     fc-cache -f /usr/share/fonts/hurunagus
     echo "::endgroup::"
 
-    echo "::group:: Seeding /etc/skel from the Hurunagus config payload"
-    while IFS= read -r -d '' entry; do
-        rel="${entry#/usr/share/hurunagus/config/}"
-        mkdir -p "/etc/skel/$(dirname -- "${rel}")"
-        rm -f "/etc/skel/${rel}"
-        cp -a "${entry}" "/etc/skel/${rel}"
-    done < <(find /usr/share/hurunagus/config -mindepth 1 \( -type f -o -type l \) -print0)
-    chown -R root:root /etc/skel
-    echo "::endgroup::"
+    seed_skel
 
-    echo "::group:: Mirroring the SDDM theme into Omarchy's defaults"
-    mkdir -p /usr/share/omarchy/default/sddm
-    rm -rf /usr/share/omarchy/default/sddm/omarchy
-    chown -R root:root /usr/share/sddm/themes/omarchy
-    chmod -R go-w /usr/share/sddm/themes/omarchy
-    cp -a /usr/share/sddm/themes/omarchy /usr/share/omarchy/default/sddm/omarchy
-    echo "::endgroup::"
+
+    mirror_sddm_theme
+
 
     # ---------------------------------------------------------------------
     # Boot-time kernel arguments. The kernel itself is the base's stock Fedora
