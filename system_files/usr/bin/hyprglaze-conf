@@ -14,6 +14,8 @@ which is all hyprglaze's own settings need.
   hyprglaze-conf path                       print the config path that would be used
   hyprglaze-conf get [--json]               effective settings
   hyprglaze-conf set <key> <value> [flags]  write one key
+  hyprglaze-conf unset <key> [--section n]  remove one key (e.g. a `speed`
+                                            override, back to the builtin)
   hyprglaze-conf sections-music             the sections that honour `music`
 
   set flags:  --section <name>   for `music`: which section to write
@@ -218,6 +220,25 @@ def set_key(text, key, value, section=None):
     return "".join(lines)
 
 
+def unset_key(text, key, section=None):
+    """Return (new_text, removed): drop `key` lines in the one scope asked for.
+
+    With a section, only that section's lines go (other sections' same-named
+    keys are untouched); without, only top-level (pre-first-section) lines go.
+    """
+    lines = text.splitlines(keepends=True)
+    if section is None:
+        bounds = (0, first_section(lines) if first_section(lines) is not None else len(lines))
+    else:
+        bounds = section_bounds(lines, section)
+        if bounds is None:
+            return text, False
+    start, end = bounds
+    kept = [ln for i, ln in enumerate(lines)
+            if not (start <= i < end and key_line_re(key).match(ln))]
+    return "".join(kept), len(kept) != len(lines)
+
+
 def write_atomic(path, text):
     directory = os.path.dirname(path)
     os.makedirs(directory, exist_ok=True)
@@ -261,6 +282,16 @@ def cmd_set(argv):
     if value is None:
         sys.exit(f"hyprglaze-conf: set {key} needs a value")
 
+    # Refuse unknown keys rather than writing junk the daemon ignores: this
+    # helper is the one writer a settings UI should go through, so it owns
+    # the allowlist (STRING_KEYS + BOOL_KEYS; speed is both string-listed
+    # and numeric).
+    known = STRING_KEYS + BOOL_KEYS
+    if key not in known:
+        sys.exit(f"hyprglaze-conf: unknown key '{key}' (known: {', '.join(known)})")
+    if key in NUMERIC_KEYS and not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", value):
+        sys.exit(f"hyprglaze-conf: {key} takes a number, not '{value}'")
+
     lit = literal(key, value)
     path = config_path()
     text = open(path).read() if os.path.isfile(path) else ""
@@ -285,6 +316,39 @@ def cmd_set(argv):
     print(f"{key} = {lit}{where} written to {path}")
 
 
+def cmd_unset(argv):
+    if not argv:
+        sys.exit("hyprglaze-conf: unset needs a key")
+    key = argv[0]
+    section = None
+    i = 1
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--section":
+            i += 1
+            if i >= len(argv):
+                sys.exit("hyprglaze-conf: --section needs a name")
+            section = argv[i]
+        else:
+            sys.exit(f"hyprglaze-conf: unexpected argument {arg}")
+        i += 1
+
+    known = STRING_KEYS + BOOL_KEYS
+    if key not in known:
+        sys.exit(f"hyprglaze-conf: unknown key '{key}' (known: {', '.join(known)})")
+
+    path = config_path()
+    if not os.path.isfile(path):
+        print(f"{key}: not set (no config file)")
+        return
+    text = open(path).read()
+    new_text, removed = unset_key(text, key, section=section)
+    if removed:
+        write_atomic(path, new_text)
+    where = f" [{section}]" if section else ""
+    print(f"{key}{where}: {'removed' if removed else 'not set'} in {path}")
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip())
@@ -298,6 +362,8 @@ def main(argv):
         cmd_sections_music()
     elif cmd == "set":
         cmd_set(rest)
+    elif cmd == "unset":
+        cmd_unset(rest)
     else:
         sys.exit(f"hyprglaze-conf: unknown command '{cmd}'")
     return 0

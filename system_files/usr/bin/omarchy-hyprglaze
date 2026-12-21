@@ -476,24 +476,21 @@ do_set() {
       fi
       local value
       value="$1"
+      if [[ -z $section ]]; then
+        # get --json failed (e.g. unparseable hyprglaze.toml): writing with an
+        # empty section would create a junk [] section, so refuse loudly.
+        echo "${0##*/}: set speed cannot tell which section the current effect uses" >&2
+        exit 1
+      fi
       case "$value" in
         "" | default | none | builtin | built-in)
-          # Drop the override: the effect uses its own built-in speed.
-          python3 - "$HOME/.config/hypr/hyprglaze.toml" "$section" <<'PY' >/dev/null 2>&1
-import re, sys
-path, section = sys.argv[1], sys.argv[2]
-out, in_sec, n = [], False, 0
-for ln in open(path).read().split("\n"):
-    if ln.startswith("[") and ln.endswith("]"):
-        in_sec = True
-    if in_sec and re.match(r"^\s*speed\s*=", ln):
-        n += 1
-        continue
-    out.append(ln)
-open(path, "w").write("\n".join(out))
-sys.exit(0 if n else 1)
-PY
+          # Drop the override: the effect uses its own built-in speed. Go
+          # through hyprglaze-conf (section-scoped, atomic) -- this branch
+          # must then leave: falling through would re-validate "default"
+          # as a number below.
+          "$CONF" unset speed --section "$section" >/dev/null
           echo "speed: using $section's own built-in value (override cleared)"
+          exit 0
           ;;
         *[!0-9.]*)
           echo "${0##*/}: set speed needs a number in 0.0-8.0, got '$value'" >&2
