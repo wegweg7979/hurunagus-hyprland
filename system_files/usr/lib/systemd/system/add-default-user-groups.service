@@ -1,8 +1,9 @@
 [Unit]
-Description=Add standard device groups to human users on first boot
+Description=Add standard device groups to human users
 After=systemd-sysusers.service
 Before=systemd-user-sessions.service
-ConditionPathExists=!/var/lib/.user-groups-initialized
+# No first-boot condition: the script is idempotent (usermod -aG) and cheap,
+# and running every boot is what covers users created after first boot.
 
 [Service]
 Type=oneshot

@@ -656,6 +656,15 @@ echo "::endgroup::"
 # ---------------------------------------------------------------------------
 echo "::group:: Copying Hurunagus system files"
 cp -avf /ctx/system_files/. /
+# The payload flatpaks list hurureplay reads is GENERATED from the repo-root
+# list (single source; the Containerfile ships that same file to the ublue
+# path). Two tracked copies drift by header only -- never again.
+{
+    echo "# Flatpaks this image suggests. hurureplay's Flatpaks tab reads this file;"
+    echo "# nothing is installed unless someone ticks it. Installs are --user."
+    echo "# Format: one flatpak id per line, optional '  # summary' after it."
+    cat /ctx/system-flatpaks.list
+} > /usr/share/hurunagus/flatpaks.list
 echo "::endgroup::"
 
 # HuruPixel - the Hurunagus pixel face, drawn for the HURU-WX wordmark on the
@@ -802,6 +811,13 @@ systemctl enable kdeconnect-firewall.service
 # enabled for every user (it runs in each user's first session, where --system
 # has no meaning).
 systemctl --global enable add-hermes-agent.service
+# User units with WantedBy=default.target, enabled globally so a user can opt
+# out with `systemctl --user disable`. (Hand-placed /etc/systemd/user
+# symlinks under graphical-session.target.wants did the same job but could
+# not be disabled per-user, and hcal's dangled noisily if its COPR package
+# ever dropped the unit.)
+systemctl --global enable bgutil-pot.service
+systemctl --global enable hcal.service
 
 # Btrfs maintenance: scrub only. Periods come from
 # /etc/default/btrfsmaintenance (shipped in system_files/); balance, defrag and

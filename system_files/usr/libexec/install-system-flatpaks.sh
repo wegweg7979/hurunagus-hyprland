@@ -5,8 +5,12 @@ LIST="/usr/share/ublue-os/flatpaks/system-flatpaks.list"
 [[ -f "$LIST" ]] || exit 0
 
 # Ensure the Flathub remote exists (idempotent), but keep going if it does not:
-# an individual app failure should never abort the rest of the list.
-if ! flatpak remote-add --system --if-not-exists flathub /etc/flatpak/remotes.d/flathub.flatpakrepo; then
+# an individual app failure should never abort the rest of the list. The ublue
+# base ships the .flatpakrepo file; a bare Fedora base may not, so fall back
+# to the canonical URL instead of a missing local path.
+remote_src="/etc/flatpak/remotes.d/flathub.flatpakrepo"
+[[ -f "$remote_src" ]] || remote_src="https://dl.flathub.org/repo/flathub.flatpakrepo"
+if ! flatpak remote-add --system --if-not-exists flathub "$remote_src"; then
     echo "warning: could not add the Flathub remote; flatpak installs may fail" >&2
 fi
 
@@ -17,9 +21,12 @@ done < <(flatpak list --system --app --columns=application 2>/dev/null || true)
 
 failed=()
 while IFS= read -r app; do
-    case "$app" in
-        '' | \#*) continue ;;
-    esac
+    # Tolerate the advertised payload format: drop an inline "  # summary"
+    # comment and surrounding whitespace (a comment-only line trims to empty).
+    app="${app%%#*}"
+    app="${app#"${app%%[![:space:]]*}"}"
+    app="${app%"${app##*[![:space:]]}"}"
+    [[ -z "$app" ]] && continue
 
     if [[ -n "${installed[$app]:-}" ]]; then
         continue

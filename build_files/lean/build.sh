@@ -242,6 +242,14 @@ phase_base() {
     echo "::group:: Copying Hurunagus system files"
     cp -avf /ctx/system_files/. /
     chmod 0755 /usr/bin/omarchy-hurunagus-configs
+    # Payload flatpaks list, generated from the repo-root single source (same
+    # block as the flagship's; cp above no longer carries a tracked copy).
+    {
+        echo "# Flatpaks this image suggests. hurureplay's Flatpaks tab reads this file;"
+        echo "# nothing is installed unless someone ticks it. Installs are --user."
+        echo "# Format: one flatpak id per line, optional '  # summary' after it."
+        cat /ctx/system-flatpaks.list
+    } > /usr/share/hurunagus/flatpaks.list
     echo "::endgroup::"
 
     echo "::group:: Caching the Hurunagus font"
@@ -409,6 +417,10 @@ EOF
     # definition but no zone includes it, and the unit is idempotent.
     systemctl enable kdeconnect-firewall.service
     systemctl --global enable add-hermes-agent.service
+    # bgutil-pot + hcal: WantedBy=default.target user units, --global so users
+    # can opt out per-user (see flagship; the old /etc symlinks could not).
+    systemctl --global enable bgutil-pot.service
+    systemctl --global enable hcal.service
     # NOT enabled on purpose: flatpak-system-install.service. Flatpaks are the
     # user's choice on this line; the image ships flatpak and nothing else.
     systemctl set-default graphical.target

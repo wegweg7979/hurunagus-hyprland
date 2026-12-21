@@ -1,27 +1,36 @@
 #!/bin/bash
 set -euo pipefail
 
-MARKER="/var/lib/.user-groups-initialized"
-[[ -f "$MARKER" ]] && exit 0
+# Add every human user to the standard device groups. Runs at every boot
+# (the unit has no first-boot condition): usermod -aG is idempotent, and
+# users created after first boot get their groups at the next boot instead
+# of never. This replaces the old /etc/group appends -- a crash between the
+# appends and the marker touch duplicated entries on retry, and the marker
+# meant later-created users were skipped forever. Group existence is asked
+# of NSS by name (getent), never hardcoded GIDs: libvirt's gid is allocated
+# by sysusers, and a group this image does not ship (libvirt included, if
+# the daemons ever go) is simply skipped.
 
-users=$(awk -F: '$3>=1000 && $3<65534 {print $1}' /etc/passwd | paste -sd, -)
-[[ -z "$users" ]] && exit 0
+DESIRED_GROUPS=(audio video kvm render input libvirt)
 
-# Append local override entries to /etc/group for the standard device groups.
-# The base groups live in /usr/lib/group; /etc/group entries override them.
-echo "audio:x:63:${users}" >> /etc/group
-echo "video:x:39:${users}" >> /etc/group
-echo "kvm:x:36:${users}" >> /etc/group
-echo "render:x:105:${users}" >> /etc/group
-echo "input:x:104:${users}" >> /etc/group
+present_groups=()
+for group in "${DESIRED_GROUPS[@]}"; do
+    if getent group "$group" >/dev/null 2>&1; then
+        present_groups+=("$group")
+    fi
+done
+if ((${#present_groups[@]} == 0)); then
+    echo "add-default-user-groups: none of ${DESIRED_GROUPS[*]} exist on this image; nothing to do" >&2
+    exit 0
+fi
+joined_groups="$(IFS=,; echo "${present_groups[*]}")"
 
-# libvirt: the qemu:///system API the flatpak virt-manager drives once this
-# image ships the libvirt daemons. Unlike the groups above (fixed base-image
-# ids) this gid is allocated by the packaging's sysusers file, so read it
-# rather than hardcoding one.
-libvirt_gid="$(getent group libvirt | cut -d: -f3 || true)"
-if [[ -n "${libvirt_gid}" ]]; then
-    echo "libvirt:x:${libvirt_gid}:${users}" >> /etc/group
+users="$(awk -F: '$3>=1000 && $3<65534 {print $1}' /etc/passwd)"
+if [[ -z "$users" ]]; then
+    echo "add-default-user-groups: no human users yet; nothing to do"
+    exit 0
 fi
 
-touch "$MARKER"
+for user in $users; do
+    usermod -aG "$joined_groups" "$user"
+done

@@ -19,6 +19,7 @@
 FROM scratch AS ctx
 COPY build_files /
 COPY system_files /system_files
+COPY system-flatpaks.list /system-flatpaks.list
 
 # quay.io/fedora/fedora-bootc is the Fedora base WITHOUT the ublue layer: no
 # GNOME desktop stack, no firefox, no ublue tooling. Every package this desktop
