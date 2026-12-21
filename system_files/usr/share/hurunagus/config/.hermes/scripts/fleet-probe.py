@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import re
+import socket
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -35,9 +36,12 @@ CONFIG = Path("~/NewsDigest/config.json").expanduser()
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
             "-o", "StrictHostKeyChecking=accept-new"]
 
-# name/local/role. "local" is this machine. Overridden by config.json hosts[].
+# name/local/role. Overridden by config.json hosts[]. The local flag is NOT
+# trusted from either list: load_hosts() re-derives it by matching the entry
+# name against this machine's hostname (see _local_name), so a config copied
+# from studiobox2 to another box does not mislabel that box as studiobox2.
 DEFAULT_HOSTS = [
-    {"name": "studiobox2", "local": True, "role": "daily driver"},
+    {"name": "studiobox2", "role": "daily driver"},
     {"name": "lounge-box"},
     {"name": "mini"},
     {"name": "macbook", "role": "often asleep"},
@@ -71,15 +75,38 @@ MACHINE_CMD = (
 )
 
 
+def _short_name(name: object) -> str:
+    return str(name or "").strip().split(".")[0]
+
+
+def _local_name() -> str:
+    return _short_name(socket.gethostname())
+
+
 def load_hosts() -> list[dict]:
     try:
         cfg = json.loads(CONFIG.read_text())
         hosts = cfg.get("hosts")
-        if isinstance(hosts, list) and hosts:
-            return hosts
+        if not (isinstance(hosts, list) and hosts):
+            hosts = DEFAULT_HOSTS
     except Exception:  # noqa: BLE001
-        pass
-    return DEFAULT_HOSTS
+        hosts = DEFAULT_HOSTS
+
+    local_name = _local_name()
+    normalized: list[dict] = []
+    for host in hosts:
+        host = dict(host)
+        # Local means "this entry names this machine". A stale "local": true
+        # carried in from another box's config is discarded, not trusted.
+        host["local"] = bool(local_name) and _short_name(host.get("name")) == local_name
+        normalized.append(host)
+    if local_name and not any(h["local"] for h in normalized):
+        # This box is not in the list at all (e.g. a fresh fleet member, or a
+        # list that only ever named studiobox2): probe it directly instead of
+        # ssh-ing to ourselves under a wrong name.
+        normalized.insert(0, {"name": local_name, "local": True,
+                              "role": "this machine"})
+    return normalized
 
 
 def run_probe(host: dict) -> dict:
