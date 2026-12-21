@@ -22,7 +22,7 @@
 # What lean must keep is everything in this file plus the packages that satisfy it.
 #
 # Asked and answered 2026-12-15 (Dan's own calls, not parity): NOT wanted —
-# omacalc, omasnap, monologue, hype, imv, lazygit, bc, the fprintd family (no
+# omacalc, monologue, hype, imv, lazygit, bc, the fprintd family (no
 # fingerprint reader in the fleet), dotnet, gem/bundle, libcamera (no camera on
 # these boxes), pamu2fcfg (no FIDO2 key), ghostscript (dev-font only),
 # fakeroot + fusermount (install-time helpers, not runtime), plocate/locate

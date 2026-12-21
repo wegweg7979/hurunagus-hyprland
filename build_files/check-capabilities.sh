@@ -26,8 +26,8 @@ done < "$list"
 if (( ${#missing[@]} )); then
     echo "::error::${#missing[@]} capability/capabilities missing from this image" >&2
     printf '  %s\n' "${missing[@]}" >&2
-    printf 'Add the package that owns the binary to build_files/lean/packages/*.txt\n' >&2
-    printf 'and to build_files/omarchy-base.packages, then rebuild.\n' >&2
+    printf 'Add the package that owns the binary to this line'\''s package list\n' >&2
+    printf '(flagship: build_files/omarchy-base.packages + fedora.toml; lean: build_files/lean/packages/*.txt), then rebuild.\n' >&2
     exit 1
 fi
 echo "check-capabilities: all $(grep -cvE '^#|^$' "$list") features have their backend"
