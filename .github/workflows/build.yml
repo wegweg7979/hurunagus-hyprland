@@ -140,6 +140,15 @@ jobs:
           if [[ -z "${candidate}" ]]; then
             echo "::error::could not resolve a kernel from the COPR"; exit 1
           fi
+          # The candidate is external (COPR) output and is later interpolated
+          # into build args and the pin step's run script. Constrain it to a
+          # plausible EVR shape here, before any of that: starts with a digit,
+          # then digits/letters/dots/plus/dash/underscore only -- no quotes,
+          # spaces, slashes, ampersands (sed replacement) or leading dash.
+          if ! [[ "${candidate}" =~ ^[0-9][0-9A-Za-z.+_-]*$ ]]; then
+            echo "::error::resolved kernel candidate '${candidate}' is not a plausible EVR; refusing"
+            exit 1
+          fi
           echo "current=${current}"     >> "$GITHUB_OUTPUT"
           echo "candidate=${candidate}" >> "$GITHUB_OUTPUT"
           if [[ "${candidate}" == "${current}" ]]; then
@@ -261,9 +270,13 @@ jobs:
       # a bad kernel week costs one failed Tuesday run, not a blocked build.
       - name: Pin the kernel this image was built with
         if: success() && (github.event_name == 'schedule' || inputs.fresh) && steps.kernel.outputs.candidate != '' && steps.kernel.outputs.candidate != steps.kernel.outputs.current
+        env:
+          # Via env, never interpolated into the script text: values from
+          # steps must not become shell syntax.
+          CANDIDATE: ${{ steps.kernel.outputs.candidate }}
         run: |
           set -euo pipefail
-          candidate='${{ steps.kernel.outputs.candidate }}'
+          candidate="${CANDIDATE}"
           sed -i "s|^ARG KERNEL_PIN=.*|ARG KERNEL_PIN=${candidate}|" Containerfile
           if git diff --exit-code Containerfile >/dev/null; then
             echo "Containerfile already pins ${candidate}"; exit 0
