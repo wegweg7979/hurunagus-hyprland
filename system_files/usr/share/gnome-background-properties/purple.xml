@@ -2,7 +2,7 @@
 <!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
 <wallpapers>
   <wallpaper deleted="false">
-    <name>My Custom Wallpaper</name>
+    <name>purple</name>
     <filename>/usr/share/backgrounds/hurunagus/purple.png</filename>
     <options>zoom</options>
     <pcolor>#000000</pcolor>
