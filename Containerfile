@@ -5,15 +5,16 @@ COPY system_files /system_files
 COPY system-flatpaks.list /system-flatpaks.list
 
 # Base Image
-FROM ghcr.io/ublue-os/base-main:latest
+FROM ghcr.io/ublue-os/base-main@sha256:e7b80277353fe74b101d8adc8d6ef273494081f544f60c4828b71829f3448d7e
 ## Other possible base images include:
 # FROM ghcr.io/ublue-os/bazzite:testing
 # FROM ghcr.io/ublue-os/aurora:stable
 #
 # The Omedora COPR we install from publishes fedora-44-x86_64 and
-# fedora-45-x86_64 only. base-main:latest currently tracks Fedora 45 (the
-# 2026-11-08 build shipped kernel 7.2.15-300.fc45); pin a date tag here if you
-# need a reproducible build.
+# fedora-45-x86_64 only. The base is pinned BY DIGEST (2026-12-21: the then-
+# :latest, Fedora 45): same commit now builds the same base on any day, and
+# renovate proposes digest bumps as PRs (build-tested like everything else).
+# The kernel-resolve step in build.yml runs this same digest.
 #
 # The kernel is NOT the base image's stock Fedora kernel: build.sh swaps in
 # kernel-cachyos (BORE scheduler, 1000 Hz, x86_64-v3) from the bieszczaders

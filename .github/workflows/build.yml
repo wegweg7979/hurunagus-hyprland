@@ -144,7 +144,7 @@ jobs:
           current=$(sed -n 's/^ARG KERNEL_PIN=//p' Containerfile | head -1)
           # rootful podman, like every other step here, so this reuses the image
           # the build is about to use instead of pulling a second copy of it.
-          candidate=$(sudo podman run --rm ghcr.io/ublue-os/base-main:latest bash -c \
+          candidate=$(sudo podman run --rm ghcr.io/ublue-os/base-main@sha256:e7b80277353fe74b101d8adc8d6ef273494081f544f60c4828b71829f3448d7e bash -c \
             'dnf5 -y copr enable bieszczaders/kernel-cachyos >/dev/null &&
              dnf5 repoquery --available --latest-limit=1 --arch x86_64 --qf "%{evr}" kernel-cachyos' \
             | tail -1 | tr -d "\r\n")
