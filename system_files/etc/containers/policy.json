@@ -41,6 +41,15 @@
                     }
                 }
             ],
+            "ghcr.io/wegweg7979": [
+                {
+                    "type": "sigstoreSigned",
+                    "keyPath": "/etc/pki/containers/wegweg7979.pub",
+                    "signedIdentity": {
+                        "type": "matchRepository"
+                    }
+                }
+            ],
             "": [
                 {
                     "type": "insecureAcceptAnything"

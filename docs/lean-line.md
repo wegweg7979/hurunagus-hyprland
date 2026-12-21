@@ -378,9 +378,13 @@ sudo install -Dm644 "$(ls /ostree/deploy/*/deploy/*/usr/etc/containers/policy.js
   /etc/containers/policy.json
 ```
 
-Worth noting while looking at that file: `ghcr.io/wegweg7979` is **not** listed, so
-our own images fall through to the empty-prefix `insecureAcceptAnything` entry.
-The signature is produced and the tag is signed, but nothing enforces it on pull.
-If that should be real, the fix is a `sigstoreSigned` rule for our registry plus
-the public key at `/etc/pki/containers/` — deliberately not done here, because a
-wrong rule locks every box out of updates.
+Worth noting while looking at that file: `ghcr.io/wegweg7979` now has a
+`sigstoreSigned` rule (key at `/etc/pki/containers/wegweg7979.pub`, the tracked
+`cosign.pub`), so our own images are verified on pull instead of falling through
+to the empty-prefix `insecureAcceptAnything` entry. This was deliberately not
+done until both published tags were verified against that key (done 2026-12-21:
+`:latest` and `:lean` both pass `cosign verify --key cosign.pub`). Transition:
+the first upgrade to an image carrying the rule is itself pulled under the old
+policy, so nothing locks out mid-flight; the rule governs from the next pull
+on. A wrong rule or key would lock every box out of updates — re-verify with
+cosign before rotating `SIGNING_SECRET`.
