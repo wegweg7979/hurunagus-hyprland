@@ -14,7 +14,7 @@ Stability of Fedora. Immutability and build process of Silverblue. Omarchy bling
 The best of Linux in one distro. 
 
 
-- Omarchy 4.5 ported to Fedora (Omedora).
+- Omarchy 4.6 ported to Fedora (Omedora, installed from the `wegweg7979/omedora-4` COPR).
 - Omedora forked and modified to function correctly on immutable Fedora (rpm-ostree / bootc).
 - CachyOS kernel — from the official CachyOS Fedora port: x86_64-v3 only.
 - Secure boot compatible (Enroll the key).
@@ -33,6 +33,7 @@ The best of Linux in one distro.
 - Hermes agent and opencode ready.
 - Btrfs maintenance - monthly checking.
 - FleetMsg - LAN only ssh chat. 
+- A lean line (`:lean`): the same desktop built from bare `fedora-bootc` with nothing unnamed — see [docs/lean-line.md](docs/lean-line.md).
 
 
 Be aware installed apps and features will be added or removed as I see fit at
@@ -41,7 +42,6 @@ myself. It is, despite that, a rock solid, efficient and fully featured operatin
 system suitable for multimedia and modern computing in 2026. I need my computer to work properly, and this does "just work". If you are the admin
 for more than one machine, you should really take the time to make your own for
 exactly YOUR needs, it is not too difficult and quite fun.
-https://github.com/ublue-os/image-template
 
 Install via network iso: https://github.com/wegweg7979/hurunagus-installer/releases/download/installer-20261123-4f03600/hurunagus-installer-net.iso
 
@@ -85,6 +85,6 @@ automatically and do not need this step.
 
 - ublue-os image-template: https://github.com/ublue-os/image-template
 - Omarchy: https://github.com/omacom/omarchy
-- Omedora (omeadora): https://github.com/AndrewGaspar/omadora
+- Omedora: https://github.com/AndrewGaspar/omedora
 - Original Hurunagus ublue project: https://github.com/wegweg7979/hurunagus-ublue
 - hurubase — safe rebase helper: https://github.com/wegweg7979/hurunagus-rebase

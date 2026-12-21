@@ -232,11 +232,13 @@ that repo must stay enabled in the build.
 
 ## Next steps
 
-1. CI: a second job in `.github/workflows/build.yml` building
-   `-f Containerfile.lean` and publishing `:lean` (manual dispatch first).
+1. CI: ~~a second job building `-f Containerfile.lean`~~ **done** —
+   `.github/workflows/build-lean.yml` (dispatch-publish from `main`, PRs build
+   without publishing).
 2. Installer: add a `lean` variant to `hurunagus-installer`'s `variants.conf`.
+   **Still open** (checked 2026-12-21: no `lean` entry there yet).
 3. hurubase: it takes an image address already, so both lines are reachable
-   without changes.
+   without changes. **Done by design.**
 
 ## What the ~850 missing packages actually are
 
@@ -351,6 +353,10 @@ and it is the price of the desktop working rather than merely booting.
 
 Follow-up worth doing: turn this into a build-time gate with a committed
 `intentional-absent.txt`, so the next such gap fails the build instead of a box.
+**Done** (2026-12-15): `build_files/capabilities.tsv` + `check-capabilities.sh`
+run at the end of both image builds; deliberately-absent packages are recorded
+in that file's header instead. Enabled-unit assertions followed in
+`build_files/units.tsv`.
 
 ## The ublue "battery" that actually mattered: /etc/containers/policy.json
 

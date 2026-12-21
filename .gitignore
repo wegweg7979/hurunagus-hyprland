@@ -6,3 +6,10 @@ _build-*/**
 *.backup*
 * (Copy).*
 __pycache__/
+*.pyc
+*.qcow2
+*.iso
+/previous.manifest.json
+/changelog.md
+/output.env
+omedora-inspect/
