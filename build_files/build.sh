@@ -210,6 +210,11 @@ EXTRA_PACKAGES=(
     # Btrfs maintenance timers (monthly scrub). Tuned by
     # /etc/default/btrfsmaintenance, which this image ships.
     btrfsmaintenance
+    # Speech dispatcher daemon: the edge-tts module registration below patches
+    # its speechd.conf (spd-say the client arrives via the Omarchy list).
+    # Named here because until now it only arrived as an orca weak dep -- a
+    # base churn dropping orca would have taken the Azure voice silently.
+    speech-dispatcher
     # The locale the desktop actually uses. The base arrives with
     # glibc-all-langpacks (all 200+ locales, ~227 MB); the trim below removes it,
     # so this must be present or the host falls back to C formatting for dates,
@@ -625,15 +630,22 @@ echo "::endgroup::"
 # packages never touch an /etc file another package owns, and speechd.conf is the
 # speech-dispatcher package's.
 echo "::group:: Registering the edge-tts speech-dispatcher module"
-# Guarded: on the lean line speech-dispatcher is a named package (30-host.txt),
-# on the flagship orca drags it in — but a build must not die on a box that has
-# neither, so a missing config is a warning, not a failure.
+# Guarded on file existence (speech-dispatcher is a named package on both
+# lines now): a missing config is a warning, not a failure. But if the file
+# IS there and the anchor lines have moved, fail with a named diagnostic --
+# a bare grep -q under set -e died mutely, and Azure speech vanished silently.
 if [[ -f /etc/speech-dispatcher/speechd.conf ]]; then
     sed -i 's|^AddModule "espeak-ng".*|&\nAddModule "edge"      "sd_generic"  "edge-tts.conf"|' \
         /etc/speech-dispatcher/speechd.conf
     sed -i 's|^LogLevel .*|&\nDefaultModule "edge"|' /etc/speech-dispatcher/speechd.conf
-    grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf
-    grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf
+    if ! grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf; then
+        echo "error: speechd.conf anchor AddModule \"espeak-ng\" not found; edge module NOT registered (upstream format change?)" >&2
+        exit 1
+    fi
+    if ! grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf; then
+        echo "error: speechd.conf LogLevel anchor not found; DefaultModule edge NOT set (upstream format change?)" >&2
+        exit 1
+    fi
 else
     echo "warning: speech-dispatcher is not in this image; skipping module registration" >&2
 fi
@@ -671,7 +683,7 @@ echo "::group:: Seeding /etc/skel from the Hurunagus config payload"
 if [[ -d /usr/share/hurunagus/config ]]; then
     while IFS= read -r -d '' entry; do
         rel="${entry#/usr/share/hurunagus/config/}"
-        mkdir -p "/etc/skel/${rel%/*}"
+        mkdir -p "/etc/skel/$(dirname -- "${rel}")"
         rm -f "/etc/skel/${rel}"
         cp -a "${entry}" "/etc/skel/${rel}"
     done < <(find /usr/share/hurunagus/config -mindepth 1 \( -type f -o -type l \) -print0)
@@ -949,6 +961,10 @@ restore_kernel_install_hooks() {
 }
 
 disable_kernel_install_hooks
+# Restore on any exit from here on: a failure between disable and the restore
+# call below must not leave stub hooks behind for whatever runs next in this
+# container (the build fails either way; this keeps local iteration honest).
+trap restore_kernel_install_hooks EXIT
 
 # Because kernel-install runs during the transaction below (see the note above),
 # it writes boot artifacts into /boot: /boot/vmlinuz-*, config-*, System.map-*
@@ -1028,6 +1044,7 @@ if [[ -n "${KERNEL_PIN}" && "${KERNEL_PIN}" != "latest" && "${KERNEL_VERSION_SHO
 fi
 
 restore_kernel_install_hooks
+trap - EXIT
 
 # Undo the /boot pollution described above, keeping only what was there before
 # the swap. Without this the image ships stale /boot content and bootc's
@@ -1129,12 +1146,19 @@ phase_sign() {
 # the build when the key is missing, because quietly shipping an unsigned kernel
 # is the one outcome that must never reach the published tag.
 
-if [[ "${SB_SIGNING:-on}" != "on" ]]; then
-    echo "::group:: Signing the kernel for Secure Boot"
-    echo "SB_SIGNING=${SB_SIGNING}: kernel left UNSIGNED on purpose (no MOK will verify it)"
-    echo "::endgroup::"
-    return 0
-fi
+case "${SB_SIGNING:-on}" in
+    on) ;;
+    off)
+        echo "::group:: Signing the kernel for Secure Boot"
+        echo "SB_SIGNING=off: kernel left UNSIGNED on purpose (no MOK will verify it)"
+        echo "::endgroup::"
+        return 0
+        ;;
+    *)
+        echo "error: SB_SIGNING='${SB_SIGNING}' is neither on nor off; refusing to guess (a typo must not silently un-sign the kernel)" >&2
+        exit 1
+        ;;
+esac
 
 echo "::group:: Signing the kernel for Secure Boot"
 
@@ -1309,35 +1333,60 @@ echo "::group:: Trimming unused packages"
 #
 # Transaction preview before spending a build (changes nothing):
 #   dnf5 remove -y --assumeno <the list below>
-dnf5 remove -y \
-    firefox \
-    nvidia-gpu-firmware \
-    glibc-all-langpacks \
-    python3-botocore \
-    cosign \
-    ibus \
-    ibus-anthy \
-    ibus-anthy-python \
-    ibus-hangul \
-    ibus-libpinyin \
-    ibus-m17n \
-    ibus-setup \
-    ibus-typing-booster \
-    cldr-emoji-annotation \
-    cldr-emoji-annotation-dtd \
-    qt6-qtmultimedia-devel \
-    google-noto-sans-cjk-fonts \
-    google-noto-sans-cjk-vf-fonts \
-    google-noto-serif-cjk-vf-fonts \
-    google-noto-sans-mono-cjk-vf-fonts \
-    default-fonts-cjk-sans \
-    default-fonts-cjk-serif \
-    default-fonts-cjk-mono || true
+# Filtered to installed names first: the old single `dnf5 remove ... || true`
+# meant one name a future base drops (cosign being the obvious candidate)
+# errored the WHOLE transaction and trimmed nothing, green.
+TRIM_PACKAGES=(
+    firefox
+    nvidia-gpu-firmware
+    glibc-all-langpacks
+    python3-botocore
+    cosign
+    ibus
+    ibus-anthy
+    ibus-anthy-python
+    ibus-hangul
+    ibus-libpinyin
+    ibus-m17n
+    ibus-setup
+    ibus-typing-booster
+    cldr-emoji-annotation
+    cldr-emoji-annotation-dtd
+    qt6-qtmultimedia-devel
+    google-noto-sans-cjk-fonts
+    google-noto-sans-cjk-vf-fonts
+    google-noto-serif-cjk-vf-fonts
+    google-noto-sans-mono-cjk-vf-fonts
+    default-fonts-cjk-sans
+    default-fonts-cjk-serif
+    default-fonts-cjk-mono
+)
+trim_present=()
+for pkg in "${TRIM_PACKAGES[@]}"; do
+    if rpm -q "${pkg}" >/dev/null 2>&1; then trim_present+=("${pkg}"); fi
+done
+if ((${#trim_present[@]})); then
+    dnf5 remove -y "${trim_present[@]}"
+else
+    echo "trim: none of the listed packages are installed; nothing to do"
+fi
+# Assert the load-bearing removals actually happened (representatives: the
+# browser the Flatpaks replace, and the CJK stack the comments above price at
+# ~241 MiB). A remove that silently no-ops must not ride along green.
+for pkg in firefox google-noto-sans-cjk-vf-fonts default-fonts-cjk-sans; do
+    if rpm -q "${pkg}" >/dev/null 2>&1; then
+        echo "error: trim target ${pkg} is still installed after the trim" >&2
+        exit 1
+    fi
+done
 
 echo "::endgroup::"
 
 # ---------------------------------------------------------------------------
 echo "::group:: Cleaning up"
+# Superset of the lean line's cleanup lists (its clean phase runs last there;
+# phase_fresh is the last word here): ldconfig aux cache, swcatalog, libX11
+# and libvirt caches are what bootc lint flags when left behind.
 rm -rf \
     /run/dnf \
     /run/selinux-policy \
@@ -1345,6 +1394,10 @@ rm -rf \
     /var/lib/dnf \
     /var/lib/fprint \
     /var/lib/rpm-state \
+    /var/cache/ldconfig/aux-cache \
+    /var/cache/swcatalog \
+    /var/cache/libX11 \
+    /var/cache/libvirt \
     /var/log/dnf.log \
     /var/log/dnf.librepo.log \
     /var/log/dnf.rpm.log \

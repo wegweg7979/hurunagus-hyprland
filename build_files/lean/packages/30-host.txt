@@ -87,6 +87,12 @@ speech-dispatcher
 # speech-dispatcher) was the only speaker left.
 speech-dispatcher-utils
 
+# Btrfs maintenance timers (monthly scrub), tuned by the payload's
+# /etc/default/btrfsmaintenance. lean/build.sh enables
+# btrfsmaintenance-refresh.* -- until now the package itself was never named
+# here and arrived only by base inheritance (the tailscale/playerctl class).
+btrfsmaintenance
+
 # Cameras. Every omarchy-camera-* script drives a camera through libcamera, and
 # 77 of those call sites are the `cam` binary itself (libcamera-tools) — without
 # these the guard, the relay, the tuning panel and `omarchy-capture-webcam-list`

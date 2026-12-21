@@ -48,7 +48,7 @@ ARG ALL_BUST=0
 ## Fedora's base image symlinks /opt -> /var/opt. RPMs such as brave-origin
 ## unpack into /opt and fail with "cpio: mkdir failed - File exists" unless
 ## /opt is a real directory.
-RUN rm /opt && mkdir /opt
+RUN if [ -L /opt ]; then rm /opt && mkdir /opt; elif [ ! -d /opt ]; then mkdir /opt; fi
 
 ### MODIFICATIONS
 ## Everything (packages, SDDM, Omarchy defaults, Hurunagus overrides) happens in
@@ -140,7 +140,10 @@ RUN sed -i \
     -e 's/^VARIANT=.*/VARIANT="Hurunagus Hyprland"/' \
     -e 's/^VARIANT_ID=.*/VARIANT_ID=hurunagus-hyprland/' \
     -e 's/^DEFAULT_HOSTNAME=.*/DEFAULT_HOSTNAME="hurunagus"/' \
-    /usr/lib/os-release
+    /usr/lib/os-release && \
+    grep -q '^ID=fedora' /usr/lib/os-release && \
+    grep -q '^NAME="hurunagus-hyprland"' /usr/lib/os-release && \
+    grep -q '^PRETTY_NAME="hurunagus-hyprland"' /usr/lib/os-release
 
 # Copy custom Flatpak list into the system configuration path. The first-boot
 # flatpak-system-install.service installs anything missing.

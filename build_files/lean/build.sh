@@ -133,7 +133,17 @@ phase_base() {
     # `wl` driver (akmod-wl layered on that host), not brcmfmac, but trimming
     # firmware that costs nothing to keep is a risk with no payoff.
     echo "::group:: Removing firmware for hardware the fleet does not have"
-    dnf5 remove -y atheros-firmware nvidia-gpu-firmware || true
+    # Filtered to installed names first: one absent name used to error the
+    # whole transaction behind || true, silently trimming nothing.
+    fw_trim=()
+    for pkg in atheros-firmware nvidia-gpu-firmware; do
+        if rpm -q "${pkg}" >/dev/null 2>&1; then fw_trim+=("${pkg}"); fi
+    done
+    if ((${#fw_trim[@]})); then
+        dnf5 remove -y "${fw_trim[@]}"
+    else
+        echo "firmware trim: neither package installed; nothing to do"
+    fi
     echo "::endgroup::"
 
     # Orphans the first real build proved are reachable by nothing. dnf5 remove
@@ -152,7 +162,17 @@ phase_base() {
     #   answers "nothing" because that edge is a soname dependency, not a package
     #   name. Cutting it would take gstreamer1-plugins-bad with it.
     echo "::group:: Removing orphaned cloud packages (124 MB)"
-    rpm -e --noscripts python3-boto3 python3-s3transfer python3-botocore
+    # Filtered to installed names: if a future base drops the trio, this is a
+    # cosmetic trim and must not kill the build.
+    orphan_trim=()
+    for pkg in python3-boto3 python3-s3transfer python3-botocore; do
+        if rpm -q "${pkg}" >/dev/null 2>&1; then orphan_trim+=("${pkg}"); fi
+    done
+    if ((${#orphan_trim[@]})); then
+        rpm -e --noscripts "${orphan_trim[@]}"
+    else
+        echo "orphan trim: trio not installed; nothing to do"
+    fi
     echo "::endgroup::"
 
     # ---------------------------------------------------------------------
@@ -195,14 +215,21 @@ phase_base() {
     echo "::endgroup::"
 
     echo "::group:: Registering the edge-tts speech-dispatcher module"
-    # speech-dispatcher is a named lean package (packages/30-host.txt); the guard
-    # keeps a build alive if that ever changes, rather than failing on a sed.
+    # speech-dispatcher is a named lean package (packages/30-host.txt); the
+    # existence guard keeps a build alive if that ever changes. But a present
+    # file whose anchors moved must fail named, not die on a bare grep -q.
     if [[ -f /etc/speech-dispatcher/speechd.conf ]]; then
         sed -i 's|^AddModule "espeak-ng".*|&\nAddModule "edge"      "sd_generic"  "edge-tts.conf"|' \
             /etc/speech-dispatcher/speechd.conf
         sed -i 's|^LogLevel .*|&\nDefaultModule "edge"|' /etc/speech-dispatcher/speechd.conf
-        grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf
-        grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf
+        if ! grep -q '^AddModule "edge"' /etc/speech-dispatcher/speechd.conf; then
+            echo "error: speechd.conf anchor AddModule \"espeak-ng\" not found; edge module NOT registered (upstream format change?)" >&2
+            exit 1
+        fi
+        if ! grep -q '^DefaultModule "edge"' /etc/speech-dispatcher/speechd.conf; then
+            echo "error: speechd.conf LogLevel anchor not found; DefaultModule edge NOT set (upstream format change?)" >&2
+            exit 1
+        fi
     else
         echo "warning: speech-dispatcher is not in this image; skipping module registration" >&2
     fi
@@ -225,7 +252,7 @@ phase_base() {
     echo "::group:: Seeding /etc/skel from the Hurunagus config payload"
     while IFS= read -r -d '' entry; do
         rel="${entry#/usr/share/hurunagus/config/}"
-        mkdir -p "/etc/skel/${rel%/*}"
+        mkdir -p "/etc/skel/$(dirname -- "${rel}")"
         rm -f "/etc/skel/${rel}"
         cp -a "${entry}" "/etc/skel/${rel}"
     done < <(find /usr/share/hurunagus/config -mindepth 1 \( -type f -o -type l \) -print0)

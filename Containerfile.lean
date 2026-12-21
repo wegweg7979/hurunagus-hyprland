@@ -31,7 +31,7 @@ ARG ALL_BUST=0
 ### [IM]MUTABLE /opt
 ## Same reason as the flagship: RPMs that unpack into /opt (brave-origin) fail
 ## when /opt is a symlink. Harmless when it is already a real directory.
-RUN [ -L /opt ] && rm /opt && mkdir /opt || true
+RUN if [ -L /opt ]; then rm /opt && mkdir /opt; elif [ ! -d /opt ]; then mkdir /opt; fi
 
 ### Phase 1/2 -- packages, payload, services, kernel args, initramfs
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
@@ -53,6 +53,9 @@ RUN sed -i \
     -e 's/^NAME=.*/NAME="hurunagus-hyprland-lean"/' \
     -e 's/^PRETTY_NAME=.*/PRETTY_NAME="hurunagus-hyprland-lean"/' \
     -e 's/^DEFAULT_HOSTNAME=.*/DEFAULT_HOSTNAME="hurunagus"/' \
-    /usr/lib/os-release
+    /usr/lib/os-release && \
+    grep -q '^ID=fedora' /usr/lib/os-release && \
+    grep -q '^NAME="hurunagus-hyprland-lean"' /usr/lib/os-release && \
+    grep -q '^PRETTY_NAME="hurunagus-hyprland-lean"' /usr/lib/os-release
 
 RUN bootc container lint
