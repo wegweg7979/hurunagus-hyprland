@@ -1123,6 +1123,22 @@ echo "::group:: Refreshing the Omarchy runtime (Omedora)"
 dnf5 -y --refresh upgrade omedora omedora-settings
 echo "::endgroup::"
 
+# The upgrade replaced every file the omedora RPM owns -- including our
+# overrides under /usr/share/omarchy (icon/logo, and the media BarWidget.qml
+# the shipped shell.json depends on). Re-copy that subtree from the payload
+# and assert byte-identity, so a COPR bump cannot silently revert them (the
+# SDDM theme below is re-mirrored for the same reason).
+echo "::group:: Re-applying payload overrides over the refreshed Omedora"
+cp -avf /ctx/system_files/usr/share/omarchy/. /usr/share/omarchy/
+while IFS= read -r -d '' entry; do
+    rel="${entry#/ctx/system_files/usr/share/omarchy/}"
+    if ! cmp -s "${entry}" "/usr/share/omarchy/${rel}"; then
+        echo "error: payload override ${rel} did not survive the Omedora refresh" >&2
+        exit 1
+    fi
+done < <(find /ctx/system_files/usr/share/omarchy -type f -print0)
+echo "::endgroup::"
+
 # The cached base layer mirrored the SDDM theme from whatever omedora was
 # installed then. Redo it here in case the refresh replaced the packaged theme.
 if [[ -d /usr/share/sddm/themes/omarchy ]]; then
