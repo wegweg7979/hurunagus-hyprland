@@ -5,10 +5,12 @@ Documentation=https://hermes-agent.nousresearch.com/docs/
 # system-scope, so a user unit's dependency on it resolves to nothing and the
 # unit would start regardless. The script waits for the network itself, bounded,
 # because first login can beat DHCP or Wi-Fi.
-# Runs once per user: the installer's own launcher is the marker, so a machine
-# where the agent is already present does nothing. A failed first attempt retries
-# at the next login, because the marker is still absent.
-ConditionPathExists=!%h/.local/bin/hermes
+# Runs once per user: the provisioner writes its own success marker only
+# after a complete install, so a failed or partial first attempt retries at
+# the next login (the old launcher-as-marker could strand a half-install,
+# whose launcher blocked every retry). Path must match MARKER in
+# hermes-agent-provision.sh.
+ConditionPathExists=!%h/.local/state/hurunagus/hermes-agent-provisioned
 
 [Service]
 Type=oneshot

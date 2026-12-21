@@ -8,6 +8,12 @@
 set -euo pipefail
 
 INSTALL_URL="https://hermes-agent.nousresearch.com/install.sh"
+# Pinned by sha256: the URL serves a floating installer, so verify the exact
+# bytes before executing any of it. Bump both together (re-fetch, re-hash).
+INSTALL_SHA256="4ce214a9ab9b862c1c950f2fa7fc5cb7d8da4e62fae82e3f775e82ce8ed0265c"
+# Fixed path (not XDG_STATE_HOME): the unit's ConditionPathExists names this
+# exact file, and the two must agree.
+MARKER="${HOME}/.local/state/hurunagus/hermes-agent-provisioned"
 
 if [[ ${EUID} -eq 0 ]]; then
     echo "error: this must run as the user, not as root" >&2
@@ -37,6 +43,25 @@ wait_for_network() {
 # The browser and computer-use driver are skipped on purpose: this desktop
 # already ships Chromium and Brave, and both are one command away when wanted
 # (`hermes pm install chromium`, `hermes pm install cua-driver`).
+# Already installed by an earlier version of this provisioner (whose marker
+# was the launcher itself, and which therefore has no MARKER file)? Adopt it:
+# record completion and do nothing, so the rebase carrying this script does
+# not reinstall the agent on every existing box.
+if [[ -e ${HOME}/.local/bin/hermes && ! -e $MARKER ]]; then
+    mkdir -p -- "$(dirname -- "$MARKER")"
+    touch -- "$MARKER"
+    echo "hermes-agent already installed; recorded provisioned marker"
+    exit 0
+fi
+
 wait_for_network
-curl -fsSL --retry 3 --retry-delay 2 "$INSTALL_URL" |
-    bash -s -- --non-interactive --skip-browser --skip-computer-use
+installer="$(mktemp)"
+trap 'rm -f -- "$installer"' EXIT
+curl -fsSL --retry 3 --retry-delay 2 -o "$installer" "$INSTALL_URL"
+echo "${INSTALL_SHA256}  ${installer}" | sha256sum -c -
+bash "$installer" --non-interactive --skip-browser --skip-computer-use
+# Success only: a partial install (launcher written, a later step failed) must
+# retry at next login, so the marker is written here and nowhere else.
+mkdir -p -- "$(dirname -- "$MARKER")"
+touch -- "$MARKER"
+echo "hermes-agent installed"
