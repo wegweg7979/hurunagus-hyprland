@@ -51,10 +51,12 @@ fedora_version="$(rpm -E %fedora)"
 # its inputs from /ctx, not the downloads' temp files, so what runs in the
 # background never touches the resolver's state.
 HERMES_DESKTOP_URL="https://github.com/fathah/hermes-desktop/releases/download/v0.7.7/hermes-desktop-0.7.7.rpm"
+HERMES_DESKTOP_SHA256="19b4d76149b1e29396134bb12af5a4b20348ab0350594725df442240d5400296"
 curl -fsSL -o /tmp/hermes-desktop.rpm "${HERMES_DESKTOP_URL}" &
 pid_hermes=$!
 
 CLIAMP_URL="https://github.com/bjarneo/cliamp/releases/download/v2.4.0/cliamp-linux-amd64"
+CLIAMP_SHA256="2ee17d8f613d9dd23d124b8f5580111610f5aa396b20f2818e388f7b7a227152"
 curl -fsSL -o /tmp/cliamp "${CLIAMP_URL}" &
 pid_cliamp=$!
 
@@ -75,9 +77,14 @@ if [[ -s /tmp/hurunagus-coprs.txt ]]; then
 fi
 
 # The downloads may still be running when the resolver finishes; wait on them
-# before continuing (hermes is fail-fast; cliamp is the sanctioned soft failure).
+# before continuing (hermes is fail-fast; a cliamp DOWNLOAD failure is the
+# sanctioned soft failure, but a checksum mismatch is not -- that fails the
+# build, same as bgutil-pot below, rather than shipping a tampered binary
+# under a warning).
 wait "${pid_hermes}"
+echo "${HERMES_DESKTOP_SHA256}  /tmp/hermes-desktop.rpm" | sha256sum -c -
 if wait "${pid_cliamp}"; then
+    echo "${CLIAMP_SHA256}  /tmp/cliamp" | sha256sum -c -
     install -Dm0755 /tmp/cliamp /usr/bin/cliamp
     rm -f /tmp/cliamp
     echo "cliamp installed: $(/usr/bin/cliamp version 2>/dev/null || true)"
@@ -604,7 +611,9 @@ echo "::endgroup::"
 echo "::group:: Vendoring edge-tts for the Azure neural voice"
 dnf5 install -y python3-pip
 python3 -m venv /usr/lib/hurunagus/edge-tts
-/usr/lib/hurunagus/edge-tts/bin/pip install --no-cache-dir --disable-pip-version-check edge-tts
+# Pinned exact: an unpinned resolve floats on whatever PyPI serves that day.
+# (Dependencies still float; hash-closure vendoring is the next step if wanted.)
+/usr/lib/hurunagus/edge-tts/bin/pip install --no-cache-dir --disable-pip-version-check "edge-tts==7.4.2"
 test -x /usr/lib/hurunagus/edge-tts/bin/edge-tts
 echo "edge-tts: $(/usr/lib/hurunagus/edge-tts/bin/edge-tts --version)"
 echo "::endgroup::"

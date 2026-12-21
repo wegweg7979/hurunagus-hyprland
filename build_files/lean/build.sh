@@ -188,7 +188,8 @@ phase_base() {
     echo "::group:: Vendoring edge-tts for the Azure neural voice"
     dnf5 install -y python3-pip
     python3 -m venv /usr/lib/hurunagus/edge-tts
-    /usr/lib/hurunagus/edge-tts/bin/pip install --no-cache-dir --disable-pip-version-check edge-tts
+    # Pinned exact (see flagship); dependencies still float.
+    /usr/lib/hurunagus/edge-tts/bin/pip install --no-cache-dir --disable-pip-version-check "edge-tts==7.4.2"
     test -x /usr/lib/hurunagus/edge-tts/bin/edge-tts
     echo "edge-tts: $(/usr/lib/hurunagus/edge-tts/bin/edge-tts --version)"
     echo "::endgroup::"
