@@ -5,3 +5,4 @@ output
 _build-*/**
 *.backup*
 * (Copy).*
+__pycache__/
