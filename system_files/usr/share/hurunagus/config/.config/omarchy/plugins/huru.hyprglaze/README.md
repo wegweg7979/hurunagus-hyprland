@@ -12,20 +12,18 @@ running and opens a popup with the switches and pickers.
    HDMI-A-1                          [ ●]
    DP-1                              [ ○]
    ─────────────────────────────────
-   EFFECT
-   Effect            [ coral        ▾]      <- a built-in effect
+   SHADER
+   Shader            [ nebula       ▾]      <- your .frag files AND built-in effects
    THEME
    Theme             [ Rosé Pine    ▾]
    SPEED
-   ─────────────────●─────────────   speed 1.00
-   ─────────────────────────────────
-   SHADER
-   Shader            [ nebula       ▾]      <- custom .frag, or a built-in effect
+   ─────────────────●─────────────   speed 0.42
    ─────────────────────────────────
    AUDIO
    Music reactivity                  [ ●]
    Turn it off for every audio effect too   [⟳]
    ─────────────────────────────────
+   Right-click the glyph to toggle · scroll to cycle shaders
    ~/.config/hypr/hyprglaze.toml
 ```
 
@@ -39,11 +37,10 @@ do exactly the same thing:
 | --- | --- |
 | master switch, right-click the glyph | `omarchy-hyprglaze on` / `off` |
 | a monitor's switch | `omarchy-hyprglaze toggle <monitor>` |
-| effect picker | `omarchy-hyprglaze set effect <name>` |
+| shader picker — a built-in effect | `omarchy-hyprglaze set shader effect:<name>` (same as `set effect`) |
 | shader picker — a custom `.frag` | `omarchy-hyprglaze set shader <name>` |
-| shader picker — a built-in effect | `omarchy-hyprglaze set effect <name>` |
 | theme picker | `omarchy-hyprglaze set theme <name>` |
-| speed slider | `omarchy-hyprglaze set speed <0-8>` |
+| speed slider | `omarchy-hyprglaze set speed <v>` (per-effect range) |
 | music switch | `omarchy-hyprglaze set music on\|off` |
 | the ⟳ button | `omarchy-hyprglaze set music on\|off --all` |
 
@@ -54,22 +51,26 @@ popup is closed and every 4 s while it is open. The shader list comes from
 from `hyprglaze --list-themes`, so the pickers are never stale relative to the
 binary in the image.
 
-**One picker, two verbs, on purpose.** A shader can only be selected correctly
-through the verb that matches it: a built-in effect renders its own fragment and
-needs that effect's own uniforms, so it is picked as `set effect <name>` — which
-*also clears any custom `shader` override*, because an override left in place
-would silently win and the effect would look like it did nothing. A custom
-`.frag` uses only the standard uniforms, works under any effect, and is picked as
-`set shader <path>`. The row's description in the list says which kind it is.
+**One picker, one list.** `shaders --json` returns your `.frag` files and the
+built-in effects as rows of `{value,label,description}`; a built-in row's value
+is `effect:<name>` and a fragment row's value is its absolute path. Both are fed
+straight back to `set shader`, which routes `effect:<name>` through `set effect`
+(atomically: the effect and the cleared `shader` override are written as one
+file update, so the daemon never sees a half-applied pair) and a path through
+`set shader`. Choosing a built-in effect also **clears any custom `shader`
+override**, because an override left in place would silently win and the effect
+would look like it did nothing. The wheel cycles the same list.
 
-**Speed is per effect, and 0 means frozen.** The slider writes the *current*
-effect's `speed` key in `~/.config/hypr/hyprglaze.toml` (`[coral] speed = 0.417`),
-so every effect keeps its own pace and picking another one brings that one's back.
-The range is 0–8 in 0.25 steps and the value reads to two decimals; 0 freezes the
-animation in place rather than hiding it, which is the useful way to park a
-wallpaper you like. An effect with no `speed` in the file shows the daemon's own
-default (1.00), and writing one edits the file line by line through
-`hyprglaze-conf`, so comments and spacing survive.
+**Speed is per effect, with the effect's own range.** Only some effects read
+`speed` at all: amorphous, cellbloom (0–4), coral (0.1–8), darkwave (0–6),
+memphis (0–6), orbs (0–6), skein (0–6) and swarm (60–900 px/s). The slider takes
+its min/max/step/unit from `status --json` → `speed_spec`; for an effect that
+ignores speed the section says so instead of showing a slider that writes a dead
+key. The value is written to that effect's section (`[coral] speed = 0.417`) and
+an out-of-range value is refused, not clamped. Dragging is debounced (one write
+per settled drag). An effect with no `speed` in the file shows the daemon's own
+default, and writing one edits the file line by line through `hyprglaze-conf`, so
+comments and spacing survive.
 
 hyprglaze hot-reloads its config, so changing a shader, an effect, a theme or a
 speed lands on every running instance at once without restarting anything.

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "huru.hyprglaze",
   "name": "Shader wallpaper",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Hurunagus",
   "license": "MIT",
   "description": "hyprglaze on the bar: whether the shader wallpaper is running, which shader and theme it shows, and per-monitor switches. Drives the omarchy-hyprglaze command, so the panel and the terminal do exactly the same thing.",
