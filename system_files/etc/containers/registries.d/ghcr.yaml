@@ -1,0 +1,9 @@
+# The policy in /etc/containers/policy.json requires sigstore signatures for
+# ghcr.io/wegweg7979, and the workflows sign every :latest / :lean push with
+# cosign. That signature only lives in the registry as the sha256-<digest>.sig
+# tag: containers/image reads it only when sigstore attachments are enabled for
+# the registry. Without this file every pull of a signed image fails with
+# "A signature was required, but no signature exists".
+docker:
+  ghcr.io:
+    use-sigstore-attachments: true
