@@ -96,7 +96,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
 ## Declared here rather than with the ARGs above on purpose: a bump then
 ## invalidates this phase and everything after it, while the ~10 minute base layer
 ## stays cached.
-ARG KERNEL_PIN=7.3.9-1.cachyos1.fc45
+ARG KERNEL_PIN=7.4.0-1.cachyos1.fc45
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache/libdnf5 \
     --mount=type=tmpfs,dst=/var/log \
