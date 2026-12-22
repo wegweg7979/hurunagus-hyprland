@@ -55,7 +55,10 @@ SHARED_SECTIONS = {"starfield": "visualizer", "milkdrop": "visualizer", "ai-budd
 
 # Which sections actually read `speed`, and the units/range the daemon applies
 # (every effect that does `params.getFloat("speed", ...)`; the clamp is the
-# daemon's own). An effect not listed here ignores `speed` entirely.
+# daemon's own -- except amorphous, which upstream does not clamp at all, so
+# its 8.0 max is this UI's guard rather than a daemon limit). An effect not
+# listed here ignores `speed` entirely. tests/hyprglaze checks this against
+# upstream source.
 SPEED_SPECS = {
     "amorphous": {"min": 0.0, "max": 8.0, "default": 1.0, "step": 0.25},
     "cellbloom": {"min": 0.0, "max": 4.0, "default": 1.0, "step": 0.1},

@@ -64,7 +64,7 @@ Panel {
   readonly property bool shaderOverride: shader !== ""
   // What is actually rendering: the custom fragment's stem when an override is
   // active, otherwise the built-in effect's name.
-  readonly property string shownName: shaderOverride ? shader.split("/").pop() : effect
+  readonly property string shownName: shaderOverride ? shader.split("/").pop().replace(/\.frag$/i, "") : effect
   // What the one unified picker shows: a custom file's path, or effect:<name>.
   readonly property string pickerValue: shaderOverride ? shader : (effect !== "" ? "effect:" + effect : "")
   readonly property bool musicOn: status.music !== false
@@ -130,6 +130,10 @@ Panel {
   }
 
   function onActionFailed(exitCode) {
+    // A newer intent is already queued behind this failure: it supersedes
+    // this action, so don't wipe its pendings or flash an error for the
+    // action the user no longer cares about.
+    if (queuedArgs !== null) return
     clearPendings()
     var msg = String(actionErr.text || "").trim()
     actionError = msg !== "" ? msg.split("\n").pop() : "hyprglaze action failed (exit " + exitCode + ")"
@@ -351,7 +355,10 @@ Panel {
   // open, a fast one so the switches track the real state.
   Timer {
     interval: root.opened ? 4000 : 20000
-    running: root.installed
+    // Keep polling until the first status has landed at all: if that first
+    // poll came back empty (session not ready yet), `installed` is false and
+    // gating on it alone would hide the widget and never retry.
+    running: root.installed || !root.statusLoaded
     repeat: true
     onTriggered: root.refresh()
   }

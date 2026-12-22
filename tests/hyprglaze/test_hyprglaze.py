@@ -158,6 +158,50 @@ def upstream_music_sections(src_dir: str) -> set[str] | None:
     return sections
 
 
+def upstream_speed_specs(src_dir: str) -> dict | None:
+    """{section: {default, min, max}} for effects that read `speed`, from source.
+
+    Parses `params.getFloat("speed", <default>)`, plus the surrounding
+    `std.math.clamp(..., <min>, <max>)` when the effect clamps (min/max are
+    None when upstream does not clamp).
+    """
+    import re
+
+    effects_dir = os.path.join(src_dir, "src", "effects")
+    if not os.path.isdir(effects_dir):
+        return None
+    shared = {"starfield": "visualizer", "milkdrop": "visualizer", "ai-buddy": "buddy"}
+    plain = re.compile(r'getFloat\("speed",\s*([0-9]+(?:\.[0-9]+)?)\)')
+    clamped = re.compile(
+        r'getFloat\("speed",\s*([0-9]+(?:\.[0-9]+)?)\)\s*,\s*'
+        r'([0-9]+(?:\.[0-9]+)?),\s*([0-9]+(?:\.[0-9]+)?)\)'
+    )
+    specs = {}
+    for dirpath, _dirs, files in os.walk(effects_dir):
+        for name in files:
+            if not name.endswith(".zig"):
+                continue
+            path = os.path.join(dirpath, name)
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            m = plain.search(text)
+            if not m:
+                continue
+            rel = os.path.relpath(path, effects_dir)
+            stem = rel.split(os.sep)[0].removesuffix(".zig")
+            if stem in {"audio", "spectral", "bands", "effects", "mod"}:
+                continue
+            effect = stem.replace("_", "-")
+            section = shared.get(effect, effect)
+            c = clamped.search(text)
+            if c:
+                specs[section] = {"default": float(c.group(1)),
+                                  "min": float(c.group(2)), "max": float(c.group(3))}
+            else:
+                specs[section] = {"default": float(m.group(1)), "min": None, "max": None}
+    return specs
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp(prefix="hyprglaze-test-")
@@ -475,6 +519,29 @@ class WrapperTests(Base):
         self.assertEqual(r.returncode, 1)
         self.assertIn("FAILED to stop", r.stderr)
 
+    def test_toggle_recovers_failed_instance(self):
+        # A failed-but-known unit: toggle must try ON (like the panel's
+        # master switch), not switch it "off" again.
+        self.write_cfg('effect = "coral"\n')
+        self.set_units({"hyprglaze@HDMI-A-1.service": ["failed", "failed"]})
+        r = self.omarchy("toggle")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("started: hyprglaze@HDMI-A-1.service", r.stdout)
+        self.assertEqual(self.units()["hyprglaze@HDMI-A-1.service"][0], "active")
+        self.assertEqual(self.reloads(), [])
+
+    def test_toggle_turns_off_when_active(self):
+        self.write_cfg('effect = "coral"\n')
+        self.set_units({
+            "hyprglaze@HDMI-A-1.service": ["active", "running"],
+            "hyprglaze@DP-1.service": ["active", "running"],
+        }, layer=True)
+        r = self.omarchy("toggle")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.units()["hyprglaze@HDMI-A-1.service"][0], "inactive")
+        self.assertEqual(self.units()["hyprglaze@DP-1.service"][0], "inactive")
+        self.assertEqual(len(self.reloads()), 1)
+
 
 class QmlAndDriftTests(unittest.TestCase):
     def test_qml_has_no_scratch_scripts_and_parses_if_possible(self):
@@ -500,6 +567,26 @@ class QmlAndDriftTests(unittest.TestCase):
         listed = set(subprocess.run([CONF, "sections-music"], capture_output=True, text=True).stdout.split())
         self.assertEqual(upstream - listed, set(), "audio effects missing from MUSIC_SECTIONS")
         self.assertEqual(listed - upstream, set(), "MUSIC_SECTIONS lists non-audio sections")
+
+    def test_speed_specs_match_upstream_source(self):
+        src = os.environ.get("HYPRGLAZE_SRC") or os.path.expanduser("~/hyprglaze")
+        upstream = upstream_speed_specs(src)
+        if upstream is None:
+            self.skipTest(f"no hyprglaze source at {src} (set HYPRGLAZE_SRC)")
+        import importlib.machinery, importlib.util
+        loader = importlib.machinery.SourceFileLoader("hyprglaze_conf", CONF)
+        module_spec = importlib.util.spec_from_loader("hyprglaze_conf", loader)
+        conf_mod = importlib.util.module_from_spec(module_spec)
+        loader.exec_module(conf_mod)
+        specs = conf_mod.SPEED_SPECS
+        self.assertEqual(set(upstream), set(specs),
+                         "sections reading `speed` have drifted from upstream")
+        for section, up in upstream.items():
+            spec = specs[section]
+            self.assertEqual(spec["default"], up["default"], f"{section} default")
+            if up["min"] is not None:
+                self.assertEqual(spec["min"], up["min"], f"{section} min")
+                self.assertEqual(spec["max"], up["max"], f"{section} max")
 
 
 if __name__ == "__main__":

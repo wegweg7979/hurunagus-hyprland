@@ -633,7 +633,11 @@ do_toggle() {
     done
     return
   fi
-  if [[ -n $(instances) ]]; then
+  # "Running" means an *active* instance, exactly as the panel's master
+  # switch sees it -- a failed-but-known unit recovers via `on` (reset-failed
+  # + enable) instead of being switched "off" again.
+  require_jq
+  if [[ $(instances_state | awk -F'\t' '$2 == "active" {n++} END {print n + 0}') -gt 0 ]]; then
     do_off
   else
     do_on
