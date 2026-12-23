@@ -9,8 +9,6 @@ hyprglaze
 flea
 radio-atlas
 omacontrol
-hurureplay
-hururebase
 huru-cam
 
 # their runtime, deliberately named here instead of relying on Requires:

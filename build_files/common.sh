@@ -178,14 +178,14 @@ seed_skel() {
     echo "::endgroup::"
 }
 
-# Generate the payload flatpaks list hurureplay reads, from the single
+# Generate the payload flatpaks list OmaControl's Image page reads, from the single
 # repo-root source (the flagship Containerfile ships that same file to the
 # ublue path). $1 = source list (default: the /ctx copy both Containerfiles
 # stage in).
 generate_payload_flatpaks() {
     local source_list="${1:-/ctx/system-flatpaks.list}"
     {
-        echo "# Flatpaks this image suggests. hurureplay's Flatpaks tab reads this file;"
+        echo "# Flatpaks this image suggests. OmaControl's Image page reads this file;"
         echo "# nothing is installed unless someone ticks it. Installs are --user."
         echo "# Format: one flatpak id per line, optional '  # summary' after it."
         cat "${source_list}"

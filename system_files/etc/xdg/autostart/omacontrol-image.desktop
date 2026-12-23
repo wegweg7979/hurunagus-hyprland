@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=OmaControl image notice
+Comment=Open OmaControl's Image page when the config payload has drifted from the image
+# Absolute, not looked up on PATH: systemd's xdg-autostart generator resolves
+# Exec= against its own minimal PATH and silently skips entries it cannot find.
+# /usr/bin/omacontrol is the RPM's wrapper around /usr/share/omacontrol.
+Exec=/usr/bin/omacontrol --notice
+Icon=omacontrol
+Terminal=false
+NoDisplay=true
+# --notice is the quiet half of this: it opens the window only when the payload
+# has files $HOME lacks or differs on, or when the image's flatpak list has never
+# been offered, and it remembers the image it said that for. A login that opens
+# nothing is the normal case, which is the point.
+X-GNOME-Autostart-enabled=true

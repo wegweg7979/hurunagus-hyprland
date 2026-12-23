@@ -292,12 +292,11 @@ EPHEMERAL_COPRS=(
     # plugin directory used to ride the payload. Installed here so a fresh
     # machine has it without the plugin, and reached from Setup in the menu.
     wegweg7979/omacontrol
-    # The two windows onto the payload loop: hurureplay says when
-    # omarchy-hurunagus-configs needs running after a rebase (its RPM also ships
-    # the /etc/xdg/autostart check), and hururebase is hurubase with its plan,
-    # prompts and privilege handoff in one window.
-    wegweg7979/hurureplay
-    wegweg7979/hururebase
+    # The payload loop and the rebase live in OmaControl's Image page now: the
+    # payload's drift, the flatpaks the image suggests, hurubase's plan, and the
+    # two runs handed to a terminal. hurureplay and hururebase are gone from the
+    # image, and with them hurureplay's /etc/xdg/autostart entry -- the notice
+    # that replaces it ships in system_files.
     # The RTSP camera wall: one ffmpeg child per camera, decoded to MJPEG and
     # drawn by Qt Quick -- deliberately no Qt Multimedia. ffmpeg is already in
     # this image (negativo17), so the app's own Requires resolves to what ships.
@@ -313,8 +312,6 @@ EPHEMERAL_COPR_PACKAGES=(
     flea
     radio-atlas
     omacontrol
-    hurureplay
-    hururebase
     huru-cam
 )
 

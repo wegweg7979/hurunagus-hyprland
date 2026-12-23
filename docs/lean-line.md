@@ -176,15 +176,19 @@ gain the full theme (stills too) or a new box boots a theme with no wallpaper.
 
 ## Flatpaks, and why the huru apps stay RPM
 
-Six of the twelve cannot be sandboxed sanely: `hyprglaze` (writes Hyprland
-config + IPC), `hcal` (headless daemon + user unit), `hurureplay`/`hururebase`
-(read the `/usr` payload, drive huru\* under a pty with sudo), the iCloud suite
+Five of the ten cannot be sandboxed sanely: `hyprglaze` (writes Hyprland
+config + IPC), `hcal` (headless daemon + user unit), the iCloud suite
 (sync daemon + keyring + whole-home access), `flea` (default handler + picker —
 portals make it second-class) and `omacontrol` (Hyprland IPC +
 `~/.config/omarchy`). Three would work only by bundling mpv/ffmpeg/yt-dlp/cava
 (~+100 MB runtime each) and would lose host mpv/VA-API. Two are trivial
-(`airgraph`, `radio-atlas`) and are 0.5 MB RPMs. Total RPM cost of all twelve:
+(`airgraph`, `radio-atlas`) and are 0.5 MB RPMs. Total RPM cost of all ten:
 ~2.5 MB. Keep them as RPMs.
+
+The payload/rebase loop that used to be two more apps (`hurureplay`,
+`hururebase`) is OmaControl's Image page now: the same `/usr` payload reads, the
+same hurubase plan, with the two runs handed to a terminal instead of driven
+under a pty from a window.
 
 ## Known-unverified until the first real build
 
@@ -224,9 +228,10 @@ portals make it second-class) and `omacontrol` (Hyprland IPC +
 
 ## Package-name check (done)
 
-All 88 names across the four manifests resolve in a `fedora-bootc:45` container
-with the omedora COPR, negativo17, the brave repo and the twelve app COPRs
-enabled: `RESOLVED=88/88 MISSING=0`. Two of them (`hyprpicker`,
+All 88 names across the four manifests resolved in a `fedora-bootc:45` container
+with the omedora COPR, negativo17, the brave repo and the app COPRs enabled:
+`RESOLVED=88/88 MISSING=0`. Two of those names left with `hurureplay` and
+`hururebase`, so the count is 86 now and the next build re-runs the check. Two of them (`hyprpicker`,
 `gpu-screen-recorder`) live in the omedora COPR, not Fedora — they are the reason
 that repo must stay enabled in the build.
 

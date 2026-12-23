@@ -63,7 +63,7 @@ phase_base() {
     echo "::group:: Enabling the app COPRs"
     # The COPR list is the package list: one project per app, same name.
     LEAN_APP_COPRS=(airgraph huruwave hurutube huru-calendar icloud-for-omarchy hyprglaze \
-                    flea radio-atlas omacontrol hurureplay hururebase huru-cam)
+                    flea radio-atlas omacontrol huru-cam)
     for app in "${LEAN_APP_COPRS[@]}"; do
         dnf5 -y copr enable "wegweg7979/${app}"
     done
