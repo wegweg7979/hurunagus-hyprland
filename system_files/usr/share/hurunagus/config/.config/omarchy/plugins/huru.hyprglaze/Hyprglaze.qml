@@ -3,6 +3,7 @@ import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
 import qs.Ui
+import qs.Commons
 
 // Shader wallpaper (hyprglaze) on the Omarchy bar.
 //
