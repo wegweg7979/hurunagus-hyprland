@@ -39,6 +39,8 @@ Panel {
   //   { installed, layer, monitors: [name],
   //     instances: [{monitor, unit, active, state, sub}],
   //     effect, theme, shader, speed, speed_spec: {min,max,default,step,unit?},
+  //     shader_speed, shader_speed_spec, effective_speed, effective_speed_spec,
+  //     effective_speed_target,
   //     section, music, music_supported, music_sections: [section] }
 
   property var status: ({})
@@ -70,12 +72,21 @@ Panel {
   readonly property string pickerValue: shaderOverride ? shader : (effect !== "" ? "effect:" + effect : "")
   readonly property bool musicOn: status.music !== false
   readonly property bool musicSupported: status.music_supported === true
-  readonly property var speedSpec: status.speed_spec || null
+  // Effective speed: while a custom `shader` override is set, the fragment
+  // is paced by the TOP-LEVEL `speed` (shader clock, 0-8, default 1);
+  // otherwise the effect's [section] speed. `status --json` reports both
+  // namespaces (speed/shader_speed) plus the effective pair; prefer the
+  // effective fields, fall back to the section fields for older scripts.
+  readonly property var speedSpec: (status.effective_speed_spec !== undefined && status.effective_speed_spec !== null)
+    ? status.effective_speed_spec
+    : (status.speed_spec || null)
   readonly property bool speedSupported: speedSpec !== null
   // The value the daemon last reported (null = its own default), and what the
   // slider shows while a drag is still uncommitted.
-  readonly property real settledSpeed: (status.speed !== null && status.speed !== undefined)
-    ? Number(status.speed) : (speedSpec ? Number(speedSpec["default"]) : 1.0)
+  readonly property real settledSpeed: (status.effective_speed !== null && status.effective_speed !== undefined)
+    ? Number(status.effective_speed)
+    : ((status.speed !== null && status.speed !== undefined)
+      ? Number(status.speed) : (speedSpec ? Number(speedSpec["default"]) : 1.0))
   readonly property real speed: pendingSpeed !== "" ? Number(pendingSpeed) : settledSpeed
   readonly property var monitorRows: buildMonitorRows()
 

@@ -23,6 +23,10 @@ interleave and lose one of the two edits.
 
   set flags:  --section <name>   for `music`: which section to write
               --all              for `music`: every section that honours it
+              --shader           for top-level `speed`: the shader-clock
+                                 multiplier (custom fragments; 1.0 = real
+                                 time, 0 = frozen). Without it, `speed`
+                                 writes the current effect's [section].
   set-many flags: --section <name>   target one section (default: top level)
 
 Exit codes: 0 ok, 1 refused (bad key/value), 2 usage.
@@ -57,8 +61,12 @@ SHARED_SECTIONS = {"starfield": "visualizer", "milkdrop": "visualizer", "ai-budd
 # (every effect that does `params.getFloat("speed", ...)`; the clamp is the
 # daemon's own -- except amorphous, which upstream does not clamp at all, so
 # its 8.0 max is this UI's guard rather than a daemon limit). An effect not
-# listed here ignores `speed` entirely. tests/hyprglaze checks this against
-# upstream source.
+# listed here ignores a SECTION `speed` entirely -- but the TOP-LEVEL `speed`
+# key is different: config.zig parses it always and the renderer multiplies
+# the shader clock (iTime) by it, so it reaches custom `shader` fragments
+# too (they have no section of their own). 1.0 = real time; 0 freezes the
+# fragment. Tests check the section list against upstream source.
+TOP_LEVEL_SPEED_SPEC = {"min": 0.0, "max": 8.0, "default": 1.0, "step": 0.1}
 SPEED_SPECS = {
     "amorphous": {"min": 0.0, "max": 8.0, "default": 1.0, "step": 0.25},
     "cellbloom": {"min": 0.0, "max": 4.0, "default": 1.0, "step": 0.1},
@@ -139,9 +147,23 @@ def cmd_get(as_json):
     path = config_path()
     cfg = load(path)
     effect = cfg.get("effect") or "fluid"
+    shader = cfg.get("shader")
     section = SHARED_SECTIONS.get(effect, effect)
     sec = cfg.get(section) if isinstance(cfg.get(section), dict) else {}
     spec = SPEED_SPECS.get(section)
+    # Effective speed: a custom `shader` override renders that fragment with
+    # the TOP-LEVEL multiplier (the effect's [section] speed never reaches
+    # it -- upload() pushes effect uniforms only). Without an override, the
+    # section value (or the effect builtin) is what runs. Surface both so a
+    # UI can offer the slider whenever either path applies.
+    if shader:
+        eff_speed = cfg.get("speed")
+        eff_spec = TOP_LEVEL_SPEED_SPEC
+        eff_target = "top"
+    else:
+        eff_speed = sec.get("speed")
+        eff_spec = spec
+        eff_target = "section"
     data = {
         "path": path,
         "exists": os.path.isfile(path),
@@ -151,11 +173,18 @@ def cmd_get(as_json):
         "section": section,
         # The custom fragment override, if any. "" or absent = the effect's
         # own shader; hyprglaze treats an empty value as "no override".
-        "shader": cfg.get("shader"),
-        # null = the effect's own default (no per-effect speed set in the file).
+        "shader": shader,
+        # Per-section value (null = effect builtin) and its spec, unchanged
+        # for existing consumers.
         "speed": sec.get("speed"),
-        # null = this effect ignores `speed`; else {min, max, default, step[, unit]}.
         "speed_spec": spec,
+        # Top-level shader-clock multiplier (null = 1.0) and its spec.
+        "shader_speed": cfg.get("speed"),
+        "shader_speed_spec": TOP_LEVEL_SPEED_SPEC,
+        # What actually paces the pixels now, and where `set speed` writes.
+        "effective_speed": eff_speed,
+        "effective_speed_spec": eff_spec,
+        "effective_speed_target": eff_target,
         "music": sec.get("music"),
         "music_supported": section in MUSIC_SECTIONS,
         "music_sections": MUSIC_SECTIONS,
@@ -163,12 +192,14 @@ def cmd_get(as_json):
     if as_json:
         print(json.dumps(data))
         return
-    if data["speed"] is not None:
-        speed_txt = str(data["speed"])
-    elif spec:
-        speed_txt = f"(effect default {spec['default']})"
+    if data["effective_speed"] is not None:
+        speed_txt = str(data["effective_speed"])
+    elif data["effective_speed_spec"]:
+        speed_txt = f"(default {data['effective_speed_spec']['default']})"
     else:
         speed_txt = "(not used by this effect)"
+    if shader:
+        speed_txt += "  [top-level: shader clock]"
     print(f"config:  {data['path']}{'' if data['exists'] else '  (absent: defaults are in use)'}")
     print(f"effect:  {data['effect']}")
     print(f"shader:  {shader_short(data['shader'])}")
@@ -333,6 +364,7 @@ def cmd_set(argv):
     rest = argv[1:]
     section = None
     every = False
+    shader_speed = False
     value = None
     i = 0
     while i < len(rest):
@@ -344,6 +376,8 @@ def cmd_set(argv):
             if i >= len(rest):
                 sys.exit("hyprglaze-conf: --section needs a name")
             section = rest[i]
+        elif arg == "--shader":
+            shader_speed = True
         elif arg.startswith("--"):
             sys.exit(f"hyprglaze-conf: unknown flag {arg}")
         elif value is None:
@@ -353,6 +387,10 @@ def cmd_set(argv):
         i += 1
     if value is None:
         sys.exit(f"hyprglaze-conf: set {key} needs a value")
+    if shader_speed and key != "speed":
+        sys.exit("hyprglaze-conf: --shader only applies to the speed key")
+    if shader_speed and section is not None:
+        sys.exit("hyprglaze-conf: --shader (top-level speed) takes no --section")
 
     # Refuse unknown keys rather than writing junk the daemon ignores: this
     # helper is the one writer a settings UI should go through, so it owns

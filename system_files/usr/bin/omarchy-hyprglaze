@@ -527,24 +527,36 @@ do_set() {
       esac
       ;;
     speed)
-      # Per-effect tuning knob: only the effects that read `speed` accept it,
-      # and each has its own range/unit (hyprglaze-conf SPEED_SPECS, mirrored in
-      # `get --json`). Refuse out-of-range values like every other key rather
-      # than silently clamping them.
+      # Two speeds exist: the effect's own [section] speed (built-in
+      # fragments only) and the top-level shader-clock multiplier (custom
+      # `shader` fragments). While a custom override is set, the override
+      # wins: its section value never reaches the fragment, so `set speed`
+      # writes/unsets the TOP-LEVEL key. Otherwise it writes the section,
+      # exactly as before. Range comes from get --json (speed_spec /
+      # shader_speed_spec); refuse out-of-range like every other key.
       if (($# == 0)); then
         echo "${0##*/}: set speed needs a number or 'default'" >&2
         exit 2
       fi
-      if [[ -z $section ]]; then
-        # get --json failed (e.g. unparseable hyprglaze.toml): writing with an
-        # empty section would create a junk [] section, so refuse loudly.
-        echo "${0##*/}: set speed cannot tell which section the current effect uses" >&2
-        exit 1
+      local target spec min max default unit
+      target="$(jq -r '.effective_speed_target // "section"' <<<"$cfg" 2>/dev/null || echo section)"
+      if [[ "$target" == top ]]; then
+        spec="$(jq -c '.shader_speed_spec // empty' <<<"$cfg" 2>/dev/null || true)"
+      else
+        if [[ -z $section ]]; then
+          # get --json failed (e.g. unparseable hyprglaze.toml): writing with an
+          # empty section would create a junk [] section, so refuse loudly.
+          echo "${0##*/}: set speed cannot tell which section the current effect uses" >&2
+          exit 1
+        fi
+        spec="$(jq -c '.speed_spec // empty' <<<"$cfg" 2>/dev/null || true)"
       fi
-      local spec min max default unit
-      spec="$(jq -c '.speed_spec // empty' <<<"$cfg" 2>/dev/null || true)"
       if [[ -z $spec || $spec == null ]]; then
-        echo "${0##*/}: effect '$section' has no speed setting (it ignores the speed key)" >&2
+        if [[ "$target" == top ]]; then
+          echo "${0##*/}: set speed: no shader-speed spec available" >&2
+        else
+          echo "${0##*/}: effect '$section' has no speed setting (it ignores the speed key)" >&2
+        fi
         exit 1
       fi
       min="$(jq -r '.min' <<<"$spec")"
@@ -554,12 +566,16 @@ do_set() {
       value="$1"
       case "$value" in
         "" | default | none | builtin | built-in)
-          # Drop the override: the effect uses its own built-in speed. Go
-          # through hyprglaze-conf (section-scoped, atomic) -- this branch
-          # must then leave: falling through would re-validate "default"
-          # as a number below.
-          "$CONF" unset speed --section "$section" >/dev/null
-          echo "speed: using $section's own built-in value ($default${unit:+ $unit}) (override cleared)"
+          # Drop the override: back to the built-in pace. Go through
+          # hyprglaze-conf (scoped, atomic) -- this branch must then leave:
+          # falling through would re-validate "default" as a number below.
+          if [[ "$target" == top ]]; then
+            "$CONF" unset speed >/dev/null
+            echo "speed: using shader clock at real time ($default${unit:+ $unit}) (top-level override cleared)"
+          else
+            "$CONF" unset speed --section "$section" >/dev/null
+            echo "speed: using $section's own built-in value ($default${unit:+ $unit}) (override cleared)"
+          fi
           return 0
           ;;
       esac
@@ -569,11 +585,20 @@ do_set() {
       fi
       if ! awk -v v="$value" -v lo="$min" -v hi="$max" \
         'BEGIN { exit !(v + 0 >= lo + 0 && v + 0 <= hi + 0) }'; then
-        echo "${0##*/}: set speed for '$section' takes $min..$max${unit:+ $unit}, got '$value'" >&2
+        if [[ "$target" == top ]]; then
+          echo "${0##*/}: set speed for the shader clock takes $min..$max${unit:+ $unit}, got '$value'" >&2
+        else
+          echo "${0##*/}: set speed for '$section' takes $min..$max${unit:+ $unit}, got '$value'" >&2
+        fi
         exit 1
       fi
-      "$CONF" set speed "$value" --section "$section" >/dev/null
-      echo "speed: $value${unit:+ $unit}  [$section]  (hot-reloaded by every instance)"
+      if [[ "$target" == top ]]; then
+        "$CONF" set speed "$value" --shader >/dev/null
+        echo "speed: $value${unit:+ $unit}  [shader clock]  (hot-reloaded by every instance)"
+      else
+        "$CONF" set speed "$value" --section "$section" >/dev/null
+        echo "speed: $value${unit:+ $unit}  [$section]  (hot-reloaded by every instance)"
+      fi
       ;;
     theme)
       if (($# == 0)); then
