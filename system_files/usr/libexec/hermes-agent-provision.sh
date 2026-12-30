@@ -10,7 +10,7 @@ set -euo pipefail
 INSTALL_URL="https://hermes-agent.nousresearch.com/install.sh"
 # Pinned by sha256: the URL serves a floating installer, so verify the exact
 # bytes before executing any of it. Bump both together (re-fetch, re-hash).
-INSTALL_SHA256="4ce214a9ab9b862c1c950f2fa7fc5cb7d8da4e62fae82e3f775e82ce8ed0265c"
+INSTALL_SHA256="80750f93ed5cf7a78ebebb58626dae41cc443f75d63feceb2f0051d10d15873e"
 # Fixed path (not XDG_STATE_HOME): the unit's ConditionPathExists names this
 # exact file, and the two must agree.
 MARKER="${HOME}/.local/state/hurunagus/hermes-agent-provisioned"
