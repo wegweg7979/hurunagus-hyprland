@@ -23,11 +23,11 @@ COPY system-flatpaks.list /system-flatpaks.list
 
 # quay.io/fedora/fedora-bootc is the Fedora base WITHOUT the ublue layer: no
 # GNOME desktop stack, no firefox, no ublue tooling. Every package this desktop
-# needs is named in build_files/lean/packages/. Pinned BY DIGEST (2026-12-25:
+# needs is named in build_files/lean/packages/. Pinned BY DIGEST (2026-12-30:
 # the then-:45) for reproducible builds; renovate proposes digest bumps. Note
 # fedora-bootc:45 rolls daily and quay prunes the old digest, so a stale pin
 # fails with "manifest unknown" until bumped.
-FROM quay.io/fedora/fedora-bootc@sha256:7e2f11b6594020e7af7f4f3dd81009bb150704183aacd8fb37eba15a1f847c16
+FROM quay.io/fedora/fedora-bootc@sha256:a606338c2a6ce73e86bfca84aea68ca8068baae2662b5f38120b0c7aa78c0e6b
 
 ARG ALL_BUST=0
 
