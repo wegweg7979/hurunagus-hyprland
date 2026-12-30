@@ -15,7 +15,7 @@ Measured 2026-12-10 in throwaway `quay.io/fedora/fedora-bootc:45` containers,
 | `hyprland-no-session` | +260 | 800 |
 | quickshell | +26 | 826 |
 | uwsm | +4 | 830 |
-| sddm + wayland greeter + Xwayland | +105 | 935 |
+| greetd + Hyprland session entry + Xwayland (measured with `sddm` + greeter) | +105 | 935 |
 | portals + polkit | +11 | 946 |
 | keyring (+PAM) | +4 | 950 |
 | mesa dri/vulkan/vaapi | +2 | 952 |
@@ -154,7 +154,7 @@ are mixed, and each needs a different instrument:
   explicitly (nothing in the fleet has that hardware).
 
 Lint warnings left on purpose: `nonempty-run-tmp` (`/run/lock/kdump`,
-`/run/lock/lockdev`, `/run/sddm` — empty dirs packages create in `%post`, rebuilt
+`/run/lock/lockdev`, `/run/sddm` (until SDDM was retired for greetd) — empty dirs packages create in `%post`, rebuilt
 at boot on tmpfs) and `var-tmpfiles` (30-odd `/var/lib/*` dirs Fedora packages
 create without tmpfiles entries). Neither is content; both are cosmetic.
 
@@ -211,9 +211,9 @@ under a pty from a window.
   dropping that block silently loses the boot splash. Two real gaps surfaced on
   the first two runs of this line: `fedora-bootc` carries **no plymouth at all**,
   so the lean box was booting to a black `rhgb` screen with the payload's
-  `plymouthd.conf` and watermark sitting there unused (`plymouth`,
-  `plymouth-theme-spinner` and `plymouth-plugin-two-step` are now named in
-  `00-desktop.txt`); and the assert itself was a false negative — `lsinitrd … |
+  `plymouthd.conf` and splash sitting there unused (`plymouth` and the
+  theme's plugin, now `plymouth-plugin-script` for the Hurunagus `omarchy`
+  theme, are named in `00-desktop.txt`); and the assert itself was a false negative — `lsinitrd … |
   grep -q` under `set -o pipefail` exits **141** (grep closes the pipe, lsinitrd
   dies of SIGPIPE) and fails a perfectly good initramfs, so the listing is
   captured into a variable and matched with a here-string. The assert now reads

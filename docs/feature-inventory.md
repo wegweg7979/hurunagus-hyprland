@@ -52,7 +52,7 @@ never-use, and each CUT verdict is reversible by one line in a package list.
 |---|---|---|---|---|
 | 1 | Compositor | Hyprland (`hyprland-no-session` via omedora) | RPM (COPR) | `/usr/bin/Hyprland` running |
 | 2 | Shell / bar / panels / menus / notifications | `quickshell` + omarchy shell + Hurunagus payload | RPM + `system_files` | running; `shell.json` names `dan.weather`, `huru.fleet`, `huru.calendar`, `huru.workspaces`, `thord.powerprofile` |
-| 3 | Login manager | `sddm` + `sddm-wayland-generic` | RPM | `sddm.service` enabled+active |
+| 3 | Login manager | `greetd` + Omarchy's Quickshell greeter (`hyprland` entry) | RPM | `greetd.service` enabled+active |
 | 4 | Session plumbing | `uwsm`, `xdg-desktop-portal(-hyprland/-gtk)`, `xdg-document-portal` | RPM | all running |
 | 5 | Terminal | `foot` | RPM | running; `xdg-terminals.list` = `foot.desktop` |
 | 6 | Shell + CLI kit | bash, `fzf`, `gum`, `jq`, `starship`, `mise`, coreutils | RPM | history: fzf/gum/jq/mise used |
@@ -168,7 +168,7 @@ Measured ladder (throwaway containers, counted `rpm -qa` after each block):
 | `quay.io/fedora/fedora-bootc:45` | 542 |
 | + Hyprland core (hyprland, quickshell, uwsm, portals, foot, mesa, pipewire, Xwayland) | 745 |
 | + `omedora` + `omedora-settings` | 752 |
-| + `sddm` + `sddm-wayland-generic` | 777 |
+| + login manager: `greetd` + `hyprland` session entry (measured with the earlier `sddm` + `sddm-wayland-generic`) | 777 |
 | + `brave-origin` | 800 |
 | + `flatpak` | 817 |
 | + the huru apps, cava, yt-dlp, nerd fonts, themes | 1,141 / 4.72 GB |
@@ -185,9 +185,9 @@ block, no resolver, no `EXCLUDED_PACKAGES`, no `dnf5 remove` trim.** Every packa
 named by the block that needs it, which is the only way "nothing unused" stays true
 after the next upstream release. Nine blocks, each one task:
 
-1. **desktop** — Hyprland/no-session, quickshell, uwsm, portals, SDDM, foot, mesa, pipewire/wireplumber, Xwayland, polkit, gnome-keyring(+pam), fcitx5 core, keyd? no. + `glibc-langpack-en`
+1. **desktop** — Hyprland/no-session, quickshell, uwsm, portals, greetd, foot, mesa, pipewire/wireplumber, Xwayland, polkit, gnome-keyring(+pam), fcitx5 core, keyd? no. + `glibc-langpack-en`
 2. **omarchy** — `omedora`, `omedora-settings`, themes, speedtest (pulls foot/fzf/gum/jq/mise/quickshell/uwsm/python3 by Requires)
-3. **payload** — `system_files/` unchanged (look-and-feel, payload replay, SDDM theme, units)
+3. **payload** — `system_files/` unchanged (look-and-feel, payload replay, login/boot theme, units)
 4. **huru apps** — the 12 COPR packages, exactly as today
 5. **media/yt** — `mpv`, `yt-dlp`, `cava`, `bgutil-pot` + `openssl3-libs`
 6. **hardware** — `bluez`, `bt-agent`, `NetworkManager`, `iwlwifi-mvm-firmware`, `fwupd?`, `tuned-ppd`, `intel_lpmd`, `thermald`, `lm_sensors`

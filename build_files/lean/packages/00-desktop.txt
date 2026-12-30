@@ -1,5 +1,11 @@
 # Hyprland session
 hyprland-no-session
+# The full `hyprland` metapackage costs no code: it just Requires the
+# no-session split and owns /usr/share/wayland-sessions/hyprland.desktop, the
+# entry Omarchy's greetd login-session starts the session by name (`uwsm start
+# ... hyprland.desktop`). Without it greetd authenticates and bounces straight
+# back to the greeter.
+hyprland
 # Floating-window titlebars (hyprbars fork) from the omedora COPR — the flagship
 # pulls it (build_files/fedora.toml) and hyprland.lua's `hl.config({ plugin = {
 # hyprbars = ... } })` is evaluated unconditionally, so without the plugin every
@@ -9,8 +15,9 @@ hyprland-no-session
 omarchy-hyprland-titlebars
 quickshell
 uwsm
-sddm
-sddm-wayland-generic
+# Login manager: greetd runs Omarchy's greeter (Hyprland + Quickshell, the
+# payload's default/splash/ui). It replaces SDDM.
+greetd
 xorg-x11-server-Xwayland
 polkit
 # dbus-monitor lives in dbus-tools, not dbus: omarchy-system-sleep-monitor execs it
@@ -20,18 +27,17 @@ dbus-tools
 gnome-keyring
 gnome-keyring-pam
 
-# Boot splash. The payload ships /etc/plymouth/plymouthd.conf (Theme=spinner)
-# and its own watermark inside the spinner theme's ImageDir, and dracut's
-# 45plymouth module reads that conf when it builds the initramfs -- but the lean
-# base carries no plymouth at all, so those files were dead payload and the box
-# booted to a black rhgb screen. Three packages, no more:
+# Boot splash. The payload ships plymouth's `omarchy` theme
+# (system_files/usr/share/plymouth/themes/omarchy), /etc/plymouth/plymouthd.conf
+# (Theme=omarchy) and build_files/boot-splash-branding.py's Hurunagus wordmark
+# in it, and dracut's 45plymouth module reads that conf when it builds the
+# initramfs -- but the lean base carries no plymouth at all, so those files
+# were dead payload and the box booted to a black rhgb screen. Two packages, no
+# more (the script theme plugin is what ModuleName=script needs):
 #   plymouth                  the daemon and the dracut module
-#   plymouth-theme-spinner    /usr/share/plymouth/themes/spinner (animated frames
-#                             plus the watermark.png our payload overwrites)
-#   plymouth-plugin-two-step  the ModuleName the spinner theme names
+#   plymouth-plugin-script    /usr/lib64/plymouth/script.so, the omarchy theme's plugin
 plymouth
-plymouth-theme-spinner
-plymouth-plugin-two-step
+plymouth-plugin-script
 
 # graphics + audio. Hardware decode needs BOTH Intel VA drivers, because the
 # fleet spans two generations and neither driver serves the other's:

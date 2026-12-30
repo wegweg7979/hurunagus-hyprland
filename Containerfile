@@ -53,7 +53,7 @@ ARG ALL_BUST=0
 RUN if [ -L /opt ]; then rm /opt && mkdir /opt; elif [ ! -d /opt ]; then mkdir /opt; fi
 
 ### MODIFICATIONS
-## Everything (packages, SDDM, Omarchy defaults, Hurunagus overrides) happens in
+## Everything (packages, greetd login, Omarchy defaults, Hurunagus overrides) happens in
 ## build.sh. It is mounted at /ctx so it can see build_files/ and system_files/.
 ## Each RUN below is one phase (see the header of build.sh) and one cacheable
 ## layer; ALL_BUST is threaded through all of them so a scheduled build can force
@@ -124,8 +124,9 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     SB_SIGNING_KEY_FILE=/run/secrets/sb_signing_key \
     /ctx/build.sh sign
 
-## Phase 4/4 -- the volatile tail: re-resolve the Omedora payload, re-mirror its
-## SDDM theme, clean build artifacts. Invalidated on every build.
+## Phase 4/4 -- the volatile tail: re-resolve the Omedora payload, re-apply the
+## greeter wordmark and greetd config, clean build artifacts. Invalidated on
+## every build.
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache/libdnf5 \
     --mount=type=tmpfs,dst=/var/log \

@@ -20,7 +20,7 @@ The best of Linux in one distro.
 - Secure boot compatible (Enroll the key).
 - Omarchy Agent skills modified to fit immutable fedora.
 - Flea file manager ported to Fedora. 
-- SDDM user picker — the Omarchy login theme with added user picker for multi-user systems.
+- Greetd login screen — Omarchy's Quickshell greeter with the Hurunagus wordmark; the boot splash is plymouth's Omarchy theme, branded as Hurunagus.
 - iCloud Photos, iCloud drive, iCloud calendar ready to log in.
 - Google drive ready to login.
 - Hyprglaze shader wallpaper- ported to fedora, menu bar widget controls.

@@ -8,16 +8,16 @@
 #   base    repos, the whole package install, system files, services  (cacheable)
 #   kernel  the CachyOS kernel swap and its initramfs                 (weekly)
 #   sign    Secure Boot signing of the kernel image                   (with the key)
-#   fresh   re-resolve the Omedora payload, re-mirror its SDDM theme,
-#           clean build artifacts                                    (every build)
+#   fresh   re-resolve the Omedora payload, re-apply the greeter wordmark and
+#           greetd config, clean build artifacts                       (every build)
 #   all     every phase in order (default)
 PHASE="${1:-all}"
 
 set -ouex pipefail
 
 # Shared blocks (enable_unit, qt_check, bgutil, edge-tts, skel seeding,
-# flatpaks generation, SDDM mirroring) live in common.sh beside this
-# script -- one implementation for both image lines.
+# flatpaks generation, boot-splash branding, login theme, greetd config) live
+# in common.sh beside this script -- one implementation for both image lines.
 # shellcheck source=/dev/null
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
@@ -172,11 +172,21 @@ echo "Resolved ${#PACKAGES[@]} packages after exclusions"
 echo "::endgroup::"
 
 # Packages that are not in Omarchy's lists but that this bootc image needs:
-# SDDM (with its Wayland greeter), the Hyprland/Omarchy desktop stack, and the
-# hardware/font helpers the original Hurunagus image shipped.
+# the login chain (greetd + Omarchy's Quickshell greeter), the Hyprland/Omarchy
+# desktop stack, and the hardware/font helpers the original Hurunagus image
+# shipped.
 EXTRA_PACKAGES=(
-    sddm
-    sddm-wayland-generic
+    # Login manager: greetd runs Omarchy's greeter (default/splash/greeter under
+    # Wayland's Hyprland + Quickshell) and starts sessions through the
+    # omarchy-login PAM service -- the replacement for SDDM as of the Hurunagus
+    # login/boot rework. `hyprland` (the full subpackage) owns the
+    # /usr/share/wayland-sessions/hyprland.desktop entry that Omarchy's
+    # login-session launches by name; it only Requires hyprland-no-session.
+    greetd
+    hyprland
+    # The plymouth theme our boot splash uses (system_files ships omarchy's
+    # theme, ModuleName=script): the script plugin dracut embeds with it.
+    plymouth-plugin-script
     xorg-x11-server-Xwayland
     polkit
     adwaita-fonts-all
@@ -187,12 +197,13 @@ EXTRA_PACKAGES=(
     # /usr/lib64/security/pam_fprintd.so unloadable, which logs a dlopen failure
     # on every sudo/PAM authentication.
     fprintd-pam
-    # PAM module that unlocks the LOGIN keyring with the password SDDM already
-    # collected. /etc/pam.d/sddm already carries the pam_gnome_keyring lines
-    # (auth optional + session auto_start), but without this package the module
-    # does not exist, so those lines are inert: every login began with a locked
-    # keyring and an "Unlock Keyring" prompt. gnome-keyring itself is installed;
-    # the -pam split package is what was missing.
+    # PAM module that unlocks the LOGIN keyring with the password the login
+    # screen collected: Fedora's /usr/lib/pam.d/greetd (included by the
+    # omarchy-login stack in system_files/etc/pam.d) carries the
+    # pam_gnome_keyring lines, but without this package the module does not
+    # exist and those lines are inert (every login began with a locked keyring
+    # and an "Unlock Keyring" prompt). gnome-keyring itself is installed; the
+    # -pam split package is what was missing.
     gnome-keyring-pam
     kf6-kimageformats
     libatomic
@@ -529,7 +540,7 @@ register_edge_tts_module
 
 
 # ---------------------------------------------------------------------------
-# Hurunagus system files, SDDM theme, session and first-boot services
+# Hurunagus system files, login and boot theme, session and first-boot services
 # ---------------------------------------------------------------------------
 echo "::group:: Copying Hurunagus system files"
 cp -avf /ctx/system_files/. /
@@ -565,18 +576,28 @@ seed_skel
 # the mode bit.
 chmod 0755 /usr/bin/omarchy-hurunagus-configs
 
-# omarchy-plymouth-set --refresh-sddm (and omarchy-refresh-sddm) copies
-# /usr/share/omarchy/default/sddm/omarchy over the live theme. Mirror the
-# Hurunagus theme there so a refresh keeps the user picker and branding.
-mirror_sddm_theme
+# Boot and login look. The plymouth omarchy theme (payload) is branded as
+# Hurunagus here, before the kernel phase's dracut embeds it; the greeter's
+# wordmark is re-applied over the RPM-owned file; greetd's config is written
+# through Omarchy's own generator (system_files already put the greeter's QML,
+# the greetd PAM services, the wait-drm/greetd-config drop-ins, the greeter
+# user and the hyprland.desktop keep-shell drop-in in place).
+brand_boot_splash
+install_login_theme
+configure_greeter
 
 
 # omedora-settings ships an Omedora session entry and hyprland-no-session ships
-# no session entry; keep Hurunagus as the only Hyprland login session.
+# no session entry; drop those two and keep Hurunagus. hyprland.desktop stays:
+# it comes from the full `hyprland` package and is the entry Omarchy's greetd
+# login-session starts by name (uwsm start ... hyprland.desktop).
 rm -f \
     /usr/share/wayland-sessions/omedora.desktop \
-    /usr/share/wayland-sessions/hyprland.desktop \
     /usr/share/wayland-sessions/hyprland-uwsm.desktop
+if [[ ! -f /usr/share/wayland-sessions/hyprland.desktop ]]; then
+    echo "error: /usr/share/wayland-sessions/hyprland.desktop is missing; greetd's login-session cannot start a session" >&2
+    exit 1
+fi
 
 # A unit that is not in the image is skipped on purpose -- docker.socket is
 # requested here while the Docker stack is deliberately excluded from it -- but a
@@ -585,15 +606,15 @@ rm -f \
 # enable_unit() is defined in common.sh (sourced at the top).
 
 echo "::group:: Enabling services"
-# SDDM is the display manager. Make sure no base-image DM keeps the
-# display-manager.service alias first.
-for dm in gdm.service gdm3.service lightdm.service greetd.service ly.service; do
+# greetd is the display manager (it runs Omarchy's greeter; its unit carries
+# Alias=display-manager.service). Make sure no other DM's alias is left first.
+for dm in gdm.service gdm3.service lightdm.service sddm.service ly.service; do
     if systemctl cat "${dm}" >/dev/null 2>&1; then
         systemctl disable "${dm}" >/dev/null 2>&1 || true
     fi
 done
 rm -f /etc/systemd/system/display-manager.service
-systemctl enable sddm.service
+systemctl enable greetd.service
 
 enable_unit bluetooth.service
 enable_unit NetworkManager.service
@@ -959,6 +980,9 @@ if (( INITRAMFS_SIZE < INITRAMFS_MIN_BYTES )); then
     exit 1
 fi
 echo "initramfs verified: ${INITRAMFS_SIZE} bytes"
+# ...and prove the splash is actually in it: plymouth, the omarchy theme, its
+# script plugin and the initrd unit that starts it.
+assert_plymouth_in_initramfs "/usr/lib/modules/${KERNEL_VERSION}/initramfs.img"
 
 echo "CachyOS kernel ${KERNEL_VERSION} installed"
 echo "::endgroup::"
@@ -1121,10 +1145,11 @@ dnf5 -y --refresh upgrade omedora omedora-settings
 echo "::endgroup::"
 
 # The upgrade replaced every file the omedora RPM owns -- including our
-# overrides under /usr/share/omarchy (icon/logo, and the media BarWidget.qml
-# the shipped shell.json depends on). Re-copy that subtree from the payload
-# and assert byte-identity, so a COPR bump cannot silently revert them (the
-# SDDM theme below is re-mirrored for the same reason).
+# overrides under /usr/share/omarchy (icon/logo, the greeter's Logo.qml, and
+# the media BarWidget.qml the shipped shell.json depends on). Re-copy that
+# subtree from the payload and assert byte-identity, so a COPR bump cannot
+# silently revert them (the login-theme check below re-asserts Logo.qml's
+# contract for the same reason).
 echo "::group:: Re-applying payload overrides over the refreshed Omedora"
 cp -avf /ctx/system_files/usr/share/omarchy/. /usr/share/omarchy/
 while IFS= read -r -d '' entry; do
@@ -1136,14 +1161,11 @@ while IFS= read -r -d '' entry; do
 done < <(find /ctx/system_files/usr/share/omarchy -type f -print0)
 echo "::endgroup::"
 
-# The cached base layer mirrored the SDDM theme from whatever omedora was
-# installed then. Redo it here in case the refresh replaced the packaged theme.
-if [[ -d /usr/share/sddm/themes/omarchy ]]; then
-    mirror_sddm_theme
-else
-    echo "error: /usr/share/sddm/themes/omarchy is missing; theme not mirrored" >&2
-    exit 1
-fi
+# The cached base layer wrote greetd's config and the wordmark from whatever
+# omedora was installed then; re-assert both here so a payload bump or an
+# upstream Splash.qml change cannot leave the login screen stale.
+install_login_theme
+configure_greeter
 
 
 # ---------------------------------------------------------------------------

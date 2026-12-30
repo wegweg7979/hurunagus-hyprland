@@ -190,10 +190,12 @@ zbar
 zoxide
 
 # --- Hurunagus-only additions (not in Omarchy's list) -----------------------
-# Kept across the 4.6 sync: SDDM (flagship display manager), screen reader /
-# speech client, the speedtest client omedora's panel calls, and apps the
-# fleet uses that Omarchy does not preinstall. Chromium is filtered out by
-# EXCLUDED_PACKAGES in build.sh, not here.
+# Kept across the 4.6 sync: screen reader / speech client, the speedtest client
+# omedora's panel calls, and apps the fleet uses that Omarchy does not
+# preinstall. Chromium is filtered out by EXCLUDED_PACKAGES in build.sh, not
+# here. (The login manager -- greetd, its hyprland.desktop entry and the
+# plymouth script plugin -- lives in EXTRA_PACKAGES of build.sh, not here, so
+# the vendored list stays closer to upstream's.)
 chromium
 evince
 imv
@@ -203,7 +205,6 @@ mpv-mpris
 nautilus
 nautilus-python
 noto-fonts-cjk
-sddm
 sushi
 ttf-ia-writer
 udiskie

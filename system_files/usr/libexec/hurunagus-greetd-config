@@ -1,0 +1,44 @@
+#!/bin/bash
+
+# Make sure /etc/greetd/config.toml is the Omarchy login screen before greetd
+# reads it.
+#
+# An image update never replaces a box's /etc wholesale: a config.toml left
+# behind by an older image (or an earlier greeter experiment, e.g. dms-greeter)
+# survives the rebase and would start a greeter that is not installed. When the
+# file is missing or does not name Omarchy's greeter, keep a copy and let
+# omarchy-system-login write the real one -- --from-sddm carries over whoever
+# SDDM logged in last (and leaves the login screen for the first person's
+# account when there is nothing to carry).
+
+set -u
+
+conf=/etc/greetd/config.toml
+
+is_ours() {
+    [[ -f $conf ]] &&
+        grep -q '/usr/share/omarchy/default/splash/greeter' "$conf" &&
+        grep -q 'omarchy-login' "$conf"
+}
+
+is_ours && exit 0
+
+if [[ -e $conf ]]; then
+    backup="${conf}.pre-hurunagus-$(date +%Y%m%d-%H%M%S)"
+    if cp -a -- "$conf" "$backup"; then
+        echo "hurunagus-greetd-config: backed up stale config to ${backup}" >&2
+    else
+        echo "hurunagus-greetd-config: could not back up ${conf}; overwriting anyway" >&2
+    fi
+fi
+
+if /usr/bin/omarchy-system-login --from-sddm; then
+    echo "hurunagus-greetd-config: wrote ${conf} (from SDDM state)" >&2
+elif /usr/bin/omarchy-system-login --reset; then
+    echo "hurunagus-greetd-config: wrote ${conf} (reset)" >&2
+else
+    echo "hurunagus-greetd-config: omarchy-system-login failed; greetd has no usable config" >&2
+    exit 1
+fi
+
+is_ours

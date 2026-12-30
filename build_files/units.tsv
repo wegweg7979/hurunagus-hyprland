@@ -9,7 +9,7 @@
 # scope: system = systemctl is-enabled (or a *.wants symlink under
 #        /etc/systemd/system); global = a *.wants symlink under
 #        /etc/systemd/user (systemctl --global enable).
-sddm.service	system	display manager: first login is this greeter
+greetd.service	system	display manager: first login is Omarchy's greetd greeter
 NetworkManager.service	system	network panel, omarchy-hw-network, fleetmsg addressing
 bluetooth.service	system	bluetoothctl exists without the daemon is useless
 sshd.service	system	fleet SFTP/SSH share lives on this

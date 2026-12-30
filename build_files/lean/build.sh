@@ -151,7 +151,8 @@ phase_base() {
 
     # ---------------------------------------------------------------------
     # Payload. Identical to the flagship's: the look, the bar plugins, the menu,
-    # the payload replay, the SDDM theme and the units all live in system_files.
+    # the payload replay, the login/boot theme and the units all live in
+    # system_files.
     # ---------------------------------------------------------------------
     echo "::group:: Copying Hurunagus system files"
     cp -avf /ctx/system_files/. /
@@ -168,7 +169,12 @@ phase_base() {
     seed_skel
 
 
-    mirror_sddm_theme
+    # Boot and login look, same order as the flagship: brand the plymouth
+    # omarchy theme (payload) before the initramfs rebuild below, apply the
+    # greeter's wordmark over the RPM-owned file, and write greetd's config.
+    brand_boot_splash
+    install_login_theme
+    configure_greeter
 
 
     # ---------------------------------------------------------------------
@@ -211,40 +217,31 @@ phase_base() {
         restorecon "${KERNEL_DIRS[0]}/initramfs.img" 2>/dev/null || true
     fi
     # dracut can log a failure and still exit 0, and a size check alone cannot
-    # tell an empty initramfs from one missing the splash, so read the archive.
-    # Assert on the theme's own watermark rather than the word "plymouth": the
-    # libraries match that word while the theme is absent, and this file is
-    # exactly what the payload overrides, so finding it proves the module, the
-    # theme and our watermark all made it in.
-    #
-    # The listing goes into a variable FIRST and is matched with a here-string.
-    # `lsinitrd ... | grep -q PATTERN` is a false negative under `set -o
-    # pipefail`: grep -q exits on the first match, lsinitrd dies of SIGPIPE, and
-    # the pipeline reports 141 -- so a perfectly good initramfs fails the check
-    # (measured in a fedora-bootc:45 container: pipeline exit 141 while the
-    # pattern was present).
-    INITRAMFS_LISTING="$(lsinitrd "${KERNEL_DIRS[0]}/initramfs.img")"
-    if ! grep -q 'usr/share/plymouth/themes/spinner/watermark.png' <<<"${INITRAMFS_LISTING}"; then
-        printf 'initramfs for %s has no spinner theme watermark, so the boot splash would not appear (is plymouth + plymouth-theme-spinner in 00-desktop.txt?)\n' \
-            "${KERNEL_VERSION}" >&2
-        exit 1
-    fi
-    echo "initramfs rebuilt for ${KERNEL_VERSION}: $(stat -c %s "${KERNEL_DIRS[0]}/initramfs.img") bytes, spinner theme and watermark inside"
+    # tell an empty initramfs from one missing the splash, so read the archive:
+    # plymouth, the omarchy theme, its script plugin and the initrd start unit.
+    assert_plymouth_in_initramfs "${KERNEL_DIRS[0]}/initramfs.img"
+    echo "initramfs rebuilt for ${KERNEL_VERSION}: $(stat -c %s "${KERNEL_DIRS[0]}/initramfs.img") bytes, omarchy plymouth theme inside"
     echo "::endgroup::"
 
-    # One Hyprland login session only.
+    # Two session entries: hurunagus.desktop (identity; was SDDM's) and
+    # hyprland.desktop (the full hyprland package owns it; Omarchy's greetd
+    # login-session starts the session by that name). Drop the omedora/uwsm
+    # entries the omedora packages bring.
     rm -f /usr/share/wayland-sessions/omedora.desktop \
-          /usr/share/wayland-sessions/hyprland.desktop \
           /usr/share/wayland-sessions/hyprland-uwsm.desktop
+    if [[ ! -f /usr/share/wayland-sessions/hyprland.desktop ]]; then
+        echo "error: /usr/share/wayland-sessions/hyprland.desktop is missing; greetd's login-session cannot start a session" >&2
+        exit 1
+    fi
 
     echo "::group:: Enabling services"
-    for dm in gdm.service gdm3.service lightdm.service greetd.service ly.service; do
+    for dm in gdm.service gdm3.service lightdm.service sddm.service ly.service; do
         if systemctl cat "${dm}" >/dev/null 2>&1; then
             systemctl disable "${dm}" >/dev/null 2>&1 || true
         fi
     done
     rm -f /etc/systemd/system/display-manager.service
-    systemctl enable sddm.service
+    systemctl enable greetd.service
     enable_unit NetworkManager.service
     enable_unit bluetooth.service
     enable_unit sshd.service

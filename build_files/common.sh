@@ -192,18 +192,117 @@ generate_payload_flatpaks() {
     } > /usr/share/hurunagus/flatpaks.list
 }
 
-# Mirror the Hurunagus SDDM theme into Omarchy's default slot, so
-# omarchy-plymouth-set --refresh-sddm / omarchy-refresh-sddm (which copy
-# /usr/share/omarchy/default/sddm/omarchy over the live theme) keep the user
-# picker and branding instead of reverting to stock.
-mirror_sddm_theme() {
-    echo "::group:: Mirroring the Hurunagus SDDM theme into Omarchy's defaults"
-    mkdir -p /usr/share/omarchy/default/sddm
-    rm -rf /usr/share/omarchy/default/sddm/omarchy
-    chown -R root:root /usr/share/sddm/themes/omarchy
-    chmod -R go-w /usr/share/sddm/themes/omarchy
-    cp -a /usr/share/sddm/themes/omarchy /usr/share/omarchy/default/sddm/omarchy
-    chown -R root:root /usr/share/omarchy/default/sddm/omarchy
-    chmod -R go-w /usr/share/omarchy/default/sddm/omarchy
+# ---------------------------------------------------------------------------
+# Login chain: greetd + Omarchy's Quickshell greeter, and the plymouth boot
+# splash. Shared by both lines; everything here runs in the build container,
+# before the kernel phase (or the lean line's own rebuild) generates the
+# initramfs.
+# ---------------------------------------------------------------------------
+
+# Make the plymouth `omarchy` theme Hurunagus and prove the greeter wordmark
+# and the QML/theme contracts both rely on. The theme dir is FS payload
+# (system_files/usr/share/plymouth/themes/omarchy, from omedora's
+# default/plymouth): logo.png is rendered from the repo's logo.svg in the
+# shipped theme accent, and omarchy.script's background is recoloured to the
+# theme background, so boot hands over to the login screen without a jump.
+brand_boot_splash() {
+    echo "::group:: Branding the boot splash (plymouth omarchy theme)"
+    python3 /ctx/boot-splash-branding.py
+    local theme=/usr/share/plymouth/themes/omarchy
+    for f in omarchy.plymouth omarchy.script logo.png; do
+        if [[ ! -f ${theme}/${f} ]]; then
+            echo "error: ${theme}/${f} is missing (plymouth theme payload not copied?)" >&2
+            exit 1
+        fi
+    done
+    python3 -c '
+import struct, sys
+d = open(sys.argv[1], "rb").read(24)
+sys.exit(0 if d[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", d[16:24]) == (800, 188) else 1)
+' "${theme}/logo.png" || { echo "error: plymouth logo.png is not the 800x188 Hurunagus wordmark" >&2; exit 1; }
+    grep -q 'Hurunagus: the shipped theme' "${theme}/omarchy.script" ||
+        { echo "error: plymouth theme script carries no Hurunagus background" >&2; exit 1; }
+    grep -qE '^Window\.SetBackgroundTopColor\([0-9.]+, [0-9.]+, [0-9.]+\);$' "${theme}/omarchy.script" ||
+        { echo "error: plymouth theme script SetBackgroundTopColor is malformed" >&2; exit 1; }
+    grep -qE '^Window\.SetBackgroundBottomColor\([0-9.]+, [0-9.]+, [0-9.]+\);$' "${theme}/omarchy.script" ||
+        { echo "error: plymouth theme script SetBackgroundBottomColor is malformed" >&2; exit 1; }
     echo "::endgroup::"
+}
+
+# Re-apply the greeter's Hurunagus wordmark over the RPM-owned file and assert
+# it is ours. /usr/share/omarchy is owned by omedora-settings: the payload copy
+# is put back after both the initial install (base phase) and the fresh
+# phase's omedora upgrade, and Splash.qml's 800:188 / accent-tint contract is
+# checked so an upstream change fails the build instead of ship a broken logo.
+install_login_theme() {
+    echo "::group:: Applying the Hurunagus login-screen wordmark"
+    local src=/ctx/system_files/usr/share/omarchy/default/splash/ui/Logo.qml
+    local dst=/usr/share/omarchy/default/splash/ui/Logo.qml
+    install -Dm0644 "$src" "$dst"
+    grep -q 'Hurunagus wordmark' "$dst" ||
+        { echo "error: $dst is not the Hurunagus wordmark" >&2; exit 1; }
+    grep -q 'logo.width / 800' "$dst" ||
+        { echo "error: $dst lacks the Hurunagus geometry" >&2; exit 1; }
+    grep -q 'height: width \* 19 / 81' /usr/share/omarchy/default/splash/ui/Splash.qml ||
+        { echo "error: Splash.qml no longer lays the logo out at the 800:188 aspect Logo.qml assumes" >&2; exit 1; }
+    grep -q 'color: window.colors.accent' /usr/share/omarchy/default/splash/ui/Splash.qml ||
+        { echo "error: Splash.qml no longer tints the logo with the theme accent" >&2; exit 1; }
+    echo "::endgroup::"
+}
+
+# Write /etc/greetd/config.toml through Omarchy's own generator: the
+# default_session runs default/splash/greeter as the `greeter` user (created by
+# sysusers.d/hurunagus-greeter.conf), and names the omarchy-login PAM service
+# (system_files/etc/pam.d/omarchy-login) now that it exists. --reset leaves the
+# greeter offering the first person's account, which is what a fresh image
+# wants; a box's own autologin is carried by hurunagus-greetd-config at start.
+configure_greeter() {
+    echo "::group:: Writing greetd's config (omarchy-system-login --reset)"
+    if [[ ! -f /etc/pam.d/omarchy-login ]]; then
+        echo "error: /etc/pam.d/omarchy-login is missing; greetd's sessions would have no PAM service" >&2
+        exit 1
+    fi
+    /usr/bin/omarchy-system-login --reset
+    local conf=/etc/greetd/config.toml
+    grep -q 'command = "/usr/share/omarchy/default/splash/greeter"' "$conf" ||
+        { echo "error: $conf does not run Omarchy's greeter" >&2; exit 1; }
+    grep -q 'service = "omarchy-login"' "$conf" ||
+        { echo "error: $conf does not name the omarchy-login PAM service" >&2; exit 1; }
+    grep -q 'user = "greeter"' "$conf" ||
+        { echo "error: $conf does not run the greeter as the greeter user" >&2; exit 1; }
+    echo "::endgroup::"
+}
+
+# Fail the build unless the initramfs really carries plymouth and the omarchy
+# theme: dracut embeds the theme named in /etc/plymouth/plymouthd.conf and the
+# plugin its ModuleName names, and the systemd unit that starts it in the
+# initrd. A kernel with no splash boots to a black screen, so assert the
+# archive instead of trusting dracut's exit code. $1 = initramfs path.
+assert_plymouth_in_initramfs() {
+    local img="$1" listing f
+    if [[ ! -s $img ]]; then
+        echo "error: no initramfs at $img" >&2
+        exit 1
+    fi
+    # The listing goes into a variable FIRST and is matched with a here-string:
+    # `lsinitrd ... | grep -q PATTERN` is a false negative under `set -o
+    # pipefail` (grep -q exits on the first match, lsinitrd dies of SIGPIPE).
+    listing="$(lsinitrd "$img")" || {
+        echo "error: lsinitrd failed on $img" >&2
+        exit 1
+    }
+    for f in \
+        usr/bin/plymouthd \
+        usr/bin/plymouth \
+        usr/lib64/plymouth/script.so \
+        usr/share/plymouth/themes/omarchy/omarchy.plymouth \
+        usr/share/plymouth/themes/omarchy/omarchy.script \
+        usr/share/plymouth/themes/omarchy/logo.png \
+        usr/lib/systemd/system/initrd-switch-root.target.wants/plymouth-start.service; do
+        if ! grep -qF -- "$f" <<<"$listing"; then
+            echo "error: initramfs $img is missing $f (plymouth-plugin-script installed? /etc/plymouth/plymouthd.conf Theme=omarchy? theme files present before dracut?)" >&2
+            exit 1
+        fi
+    done
+    echo "initramfs ${img} ($(du -h "$img" | cut -f1)): plymouth + the omarchy theme and script plugin inside"
 }
