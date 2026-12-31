@@ -32,11 +32,20 @@ gnome-keyring-pam
 # (Theme=omarchy) and build_files/boot-splash-branding.py's Hurunagus wordmark
 # in it, and dracut's 45plymouth module reads that conf when it builds the
 # initramfs -- but the lean base carries no plymouth at all, so those files
-# were dead payload and the box booted to a black rhgb screen. Two packages, no
-# more (the script theme plugin is what ModuleName=script needs):
+# were dead payload and the box booted to a black rhgb screen. Three packages,
+# no more (the script theme plugin is what ModuleName=script needs):
 #   plymouth                  the daemon and the dracut module
 #   plymouth-plugin-script    /usr/lib64/plymouth/script.so, the omarchy theme's plugin
+#   plymouth-plugin-label     label-freetype.so -- NOT drawn by this theme, but its
+#                             absence crashes plymouth: script_lib_sprite_refresh()
+#                             calls ply_console_viewer_hide() even when the console
+#                             viewer was never created (ply_console_viewer_preferred()
+#                             needs a working label plugin), dereferencing NULL and
+#                             taking plymouthd down with SIGSEGV (verbose boot, no
+#                             splash). dracut embeds label-freetype.so + a font only
+#                             when the plugin is installed.
 plymouth
+plymouth-plugin-label
 plymouth-plugin-script
 
 # graphics + audio. Hardware decode needs BOTH Intel VA drivers, because the

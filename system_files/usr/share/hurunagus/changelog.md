@@ -19,6 +19,12 @@ one is the machine's account of the same thing, and it cannot be optimistic.
   script's background recoloured to the theme background, so boot hands over
   to the login screen without a colour jump. Rebuilt into the dracut
   initramfs; `Theme=omarchy` in `/etc/plymouth/plymouthd.conf`.
+- **A script-theme splash also needs the label plugin.** With
+  `plymouth-plugin-script` alone, plymouth 26.134 dies with SIGSEGV at the
+  first sprite refresh (`ply_console_viewer_hide` on a never-created console
+  viewer) and the box boots verbose. `plymouth-plugin-label` is baked in both
+  lines, and the initramfs assert now requires `label-freetype.so` plus the
+  `Plymouth.ttf` font link dracut only adds with it.
 - **Theme colours reach the login screen**: omedora now ships
   `omarchy-theme-splash`'s sudoers grant on Fedora and its
   `omarchy-theme-set-splash{,-colors}` scripts are no longer skipped, so every

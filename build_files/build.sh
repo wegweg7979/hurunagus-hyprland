@@ -185,7 +185,13 @@ EXTRA_PACKAGES=(
     greetd
     hyprland
     # The plymouth theme our boot splash uses (system_files ships omarchy's
-    # theme, ModuleName=script): the script plugin dracut embeds with it.
+    # theme, ModuleName=script): the script plugin dracut embeds with it, plus
+    # the label plugin. The theme draws no text at boot, but plymouth 26.134
+    # crashes without a label plugin: its script theme calls
+    # ply_console_viewer_hide() with a NULL console viewer when
+    # ply_console_viewer_preferred() had no label plugin to measure with, so
+    # plymouthd takes SIGSEGV and the box boots verbose instead of splashing.
+    plymouth-plugin-label
     plymouth-plugin-script
     xorg-x11-server-Xwayland
     polkit

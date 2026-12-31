@@ -295,12 +295,14 @@ assert_plymouth_in_initramfs() {
         usr/bin/plymouthd \
         usr/bin/plymouth \
         usr/lib64/plymouth/script.so \
+        usr/lib64/plymouth/label-freetype.so \
+        usr/share/fonts/Plymouth.ttf \
         usr/share/plymouth/themes/omarchy/omarchy.plymouth \
         usr/share/plymouth/themes/omarchy/omarchy.script \
         usr/share/plymouth/themes/omarchy/logo.png \
         usr/lib/systemd/system/initrd-switch-root.target.wants/plymouth-start.service; do
         if ! grep -qF -- "$f" <<<"$listing"; then
-            echo "error: initramfs $img is missing $f (plymouth-plugin-script installed? /etc/plymouth/plymouthd.conf Theme=omarchy? theme files present before dracut?)" >&2
+            echo "error: initramfs $img is missing $f (plymouth-plugin-script + plymouth-plugin-label installed? /etc/plymouth/plymouthd.conf Theme=omarchy? theme files present before dracut? a font fc-match can resolve?)" >&2
             exit 1
         fi
     done

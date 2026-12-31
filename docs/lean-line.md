@@ -211,9 +211,11 @@ under a pty from a window.
   dropping that block silently loses the boot splash. Two real gaps surfaced on
   the first two runs of this line: `fedora-bootc` carries **no plymouth at all**,
   so the lean box was booting to a black `rhgb` screen with the payload's
-  `plymouthd.conf` and splash sitting there unused (`plymouth` and the
-  theme's plugin, now `plymouth-plugin-script` for the Hurunagus `omarchy`
-  theme, are named in `00-desktop.txt`); and the assert itself was a false negative — `lsinitrd … |
+  `plymouthd.conf` and splash sitting there unused (`plymouth`, the theme's
+  plugin `plymouth-plugin-script` and `plymouth-plugin-label` -- the label
+  plugin renders no text at boot but without it plymouth 26.134 segfaults in
+  `ply_console_viewer_hide`, so the splash was a verbose boot -- are named in
+  `00-desktop.txt`); and the assert itself was a false negative — `lsinitrd … |
   grep -q` under `set -o pipefail` exits **141** (grep closes the pipe, lsinitrd
   dies of SIGPIPE) and fails a perfectly good initramfs, so the listing is
   captured into a variable and matched with a here-string. The assert now reads
